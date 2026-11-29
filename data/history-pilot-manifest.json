@@ -1,0 +1,222 @@
+[
+ {
+  "instance_id": "nc-3bcf4d824057",
+  "repo": "lwyBZss8924d/DeepSearchAgents",
+  "pr_a": 9,
+  "pr_b": 14,
+  "label": "conflict",
+  "language": "Python",
+  "created_a": "2025-05-21T00:28:08Z",
+  "created_b": "2025-05-21T11:32:42Z",
+  "tree_files": 103
+ },
+ {
+  "instance_id": "nc-fcc3e90fd427",
+  "repo": "get-convex/convex-helpers",
+  "pr_a": 516,
+  "pr_b": 559,
+  "label": "conflict",
+  "language": "TypeScript",
+  "created_a": "2025-03-27T01:47:58Z",
+  "created_b": "2025-05-01T17:53:37Z",
+  "tree_files": 115
+ },
+ {
+  "instance_id": "nc-a98d2c3afbc8",
+  "repo": "lgallard/terraform-aws-backup",
+  "pr_a": 127,
+  "pr_b": 129,
+  "label": "conflict",
+  "language": "HCL",
+  "created_a": "2025-06-21T14:17:59Z",
+  "created_b": "2025-06-28T00:09:31Z",
+  "tree_files": 116
+ },
+ {
+  "instance_id": "nc-a8711524a205",
+  "repo": "luohy15/y-gui",
+  "pr_a": 3,
+  "pr_b": 4,
+  "label": "conflict",
+  "language": "TypeScript",
+  "created_a": "2025-05-09T03:11:19Z",
+  "created_b": "2025-05-12T08:40:16Z",
+  "tree_files": 117
+ },
+ {
+  "instance_id": "nc-aaea2e3ab9fa",
+  "repo": "aldinokemal/go-whatsapp-web-multidevice",
+  "pr_a": 313,
+  "pr_b": 314,
+  "label": "conflict",
+  "language": "Go",
+  "created_a": "2025-07-05T09:28:46Z",
+  "created_b": "2025-07-05T10:13:18Z",
+  "tree_files": 121
+ },
+ {
+  "instance_id": "nc-b1c5b79f24fa",
+  "repo": "bespokelabsai/curator",
+  "pr_a": 292,
+  "pr_b": 304,
+  "label": "conflict",
+  "language": "Python",
+  "created_a": "2024-12-29T00:44:11Z",
+  "created_b": "2025-01-06T22:14:37Z",
+  "tree_files": 121
+ },
+ {
+  "instance_id": "nc-37332fc56f14",
+  "repo": "crewAIInc/crewAI-tools",
+  "pr_a": 163,
+  "pr_b": 164,
+  "label": "conflict",
+  "language": "Python",
+  "created_a": "2024-12-29T15:38:58Z",
+  "created_b": "2024-12-30T14:45:45Z",
+  "tree_files": 125
+ },
+ {
+  "instance_id": "nc-c8e0715002d3",
+  "repo": "CodingAleCR/http_interceptor",
+  "pr_a": 161,
+  "pr_b": 162,
+  "label": "conflict",
+  "language": "Dart",
+  "created_a": "2025-07-15T16:40:34Z",
+  "created_b": "2025-07-15T17:57:41Z",
+  "tree_files": 126
+ },
+ {
+  "instance_id": "nc-3756efaa2a99",
+  "repo": "microsoft/DacFx",
+  "pr_a": 635,
+  "pr_b": 640,
+  "label": "conflict",
+  "language": "C#",
+  "created_a": "2025-05-22T20:36:02Z",
+  "created_b": "2025-05-30T18:02:20Z",
+  "tree_files": 130
+ },
+ {
+  "instance_id": "nc-fa5cb9285868",
+  "repo": "vercel/hyper-site",
+  "pr_a": 314,
+  "pr_b": 315,
+  "label": "conflict",
+  "language": "JavaScript",
+  "created_a": "2025-05-17T22:30:50Z",
+  "created_b": "2025-05-17T23:40:27Z",
+  "tree_files": 158
+ },
+ {
+  "instance_id": "nc-f0fdb76e51d3",
+  "repo": "swarmzero/swarmzero",
+  "pr_a": 36,
+  "pr_b": 38,
+  "label": "clean",
+  "language": "Python",
+  "created_a": "2025-06-16T08:46:45Z",
+  "created_b": "2025-06-18T20:05:50Z",
+  "tree_files": 100
+ },
+ {
+  "instance_id": "nc-28872a8b499f",
+  "repo": "Automattic/wp-feature-api",
+  "pr_a": 53,
+  "pr_b": 54,
+  "label": "clean",
+  "language": "PHP",
+  "created_a": "2025-05-17T18:27:14Z",
+  "created_b": "2025-05-17T18:27:42Z",
+  "tree_files": 103
+ },
+ {
+  "instance_id": "nc-a1c448f21e09",
+  "repo": "rcourtman/Pulse",
+  "pr_a": 191,
+  "pr_b": 192,
+  "label": "clean",
+  "language": "Go",
+  "created_a": "2025-06-23T13:01:44Z",
+  "created_b": "2025-06-23T13:06:22Z",
+  "tree_files": 103
+ },
+ {
+  "instance_id": "nc-8040a910fce1",
+  "repo": "mediar-ai/terminator",
+  "pr_a": 31,
+  "pr_b": 32,
+  "label": "clean",
+  "language": "Rust",
+  "created_a": "2025-05-19T22:30:15Z",
+  "created_b": "2025-05-19T22:47:45Z",
+  "tree_files": 105
+ },
+ {
+  "instance_id": "nc-fea31d4dce2a",
+  "repo": "e2b-dev/fragments",
+  "pr_a": 150,
+  "pr_b": 152,
+  "label": "clean",
+  "language": "TypeScript",
+  "created_a": "2025-07-17T12:30:21Z",
+  "created_b": "2025-07-23T14:53:45Z",
+  "tree_files": 106
+ },
+ {
+  "instance_id": "nc-c6a5403a4d28",
+  "repo": "elixir-lsp/vscode-elixir-ls",
+  "pr_a": 465,
+  "pr_b": 466,
+  "label": "clean",
+  "language": "TypeScript",
+  "created_a": "2025-06-10T22:34:22Z",
+  "created_b": "2025-06-10T22:35:01Z",
+  "tree_files": 110
+ },
+ {
+  "instance_id": "nc-33b5a0dc05bb",
+  "repo": "jacksonkasi1/tnks-data-table",
+  "pr_a": 19,
+  "pr_b": 20,
+  "label": "clean",
+  "language": "TypeScript",
+  "created_a": "2025-07-04T16:32:35Z",
+  "created_b": "2025-07-04T16:35:22Z",
+  "tree_files": 113
+ },
+ {
+  "instance_id": "nc-c55a9a823817",
+  "repo": "badtuxx/girus-cli",
+  "pr_a": 96,
+  "pr_b": 97,
+  "label": "clean",
+  "language": "Go",
+  "created_a": "2025-06-06T11:39:11Z",
+  "created_b": "2025-06-06T11:41:26Z",
+  "tree_files": 119
+ },
+ {
+  "instance_id": "nc-91a0b9114551",
+  "repo": "SplittyDev/spacebadgers",
+  "pr_a": 62,
+  "pr_b": 63,
+  "label": "clean",
+  "language": "Rust",
+  "created_a": "2025-06-09T13:09:15Z",
+  "created_b": "2025-06-10T10:25:24Z",
+  "tree_files": 121
+ },
+ {
+  "instance_id": "nc-8f24ddb21d3c",
+  "repo": "lidofinance/diffyscan",
+  "pr_a": 90,
+  "pr_b": 91,
+  "label": "clean",
+  "language": "Python",
+  "created_a": "2025-05-22T17:33:31Z",
+  "created_b": "2025-05-22T17:41:50Z",
+  "tree_files": 123
+ }
+]
