@@ -586,7 +586,7 @@ def format_markdown(result, title):
             "Brier, log loss and ECE use a Platt calibrator fitted on purged development "
             "out-of-fold scores. The constant-score Brier is "
             f"{_f(result['models']['prevalence'].get('brier_constant'))}.")
-    prevalence_note = ("the training-fold conflict rate" if stage == "dev"
+    prevalence_note = ("the pooled observed development conflict rate" if stage == "dev"
                        else "the full development conflict rate")
     denominator_note = (
         f"Development CV used {result['records']} records after cross-side task purging "

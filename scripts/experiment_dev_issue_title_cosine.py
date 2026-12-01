@@ -18,8 +18,6 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-DEFAULT_TABLE = ROOT / "data/private/research/natural-cohort-2026-11/table.json"
-DEFAULT_SPLIT = ROOT / "data/natural-cohort-2026-11/sealed-split.json"
 FOLDS = 5
 FOLD_SEED = 0
 BOOTSTRAPS = 1000
@@ -82,6 +80,19 @@ def eligible_development_rows(table, dev_ids):
     return development, eligible, dict(sorted(counts.items()))
 
 
+def development_ids(table, split):
+    """Validate pair membership and repository assignment without using labels."""
+    from evaltools import sealed
+
+    metadata_rows = [{
+        "instance_id": str(pair["instance_id"]),
+        "repo": str(pair["repo"]),
+        "label": None,
+    } for pair in table["pairs"]]
+    development, _ = sealed.verify_against_rows(split, metadata_rows)
+    return {row["instance_id"] for row in development}
+
+
 def score_fold(train_rows, test_rows):
     """Fit unigram IDF on both titles from training pairs, then score test pairs."""
     vectorizer = TfidfVectorizer(lowercase=True, analyzer="word", ngram_range=(1, 1))
@@ -115,14 +126,7 @@ def evaluate(table_path, split_path):
 
     table = json.loads(Path(table_path).read_text(encoding="utf-8"))
     split = json.loads(Path(split_path).read_text(encoding="utf-8"))
-    dev_ids = set(split.get("dev_ids", []))
-    test_ids = set(split.get("test_ids", []))
-    if not dev_ids or not test_ids or dev_ids & test_ids:
-        raise ValueError("the split does not contain disjoint development and test IDs")
-    table_ids = [str(pair.get("instance_id")) for pair in table.get("pairs", [])]
-    if len(table_ids) != len(set(table_ids)) or set(table_ids) != dev_ids | test_ids:
-        raise ValueError("the table IDs do not match the frozen split")
-
+    dev_ids = development_ids(table, split)
     development, rows, exclusions = eligible_development_rows(table, dev_ids)
     repo_count = len({row["repo"] for row in rows})
     labels = [row["label"] for row in rows]
