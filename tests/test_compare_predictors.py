@@ -349,6 +349,8 @@ class OutputTests(unittest.TestCase):
         self.assertIn("- Development:", markdown)
         self.assertIn("- Sealed test:", markdown)
         self.assertIn("Development CV used", markdown)
+        self.assertIn("Prevalence uses the pooled observed development conflict rate.", markdown)
+        self.assertNotIn("training-fold conflict rate", markdown)
 
     def test_calibration_plot_is_written(self):
         with tempfile.TemporaryDirectory() as tmp:

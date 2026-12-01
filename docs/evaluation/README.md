@@ -229,6 +229,18 @@ gain, and its timing evidence does not support a pre-dispatch claim.
 The script writes aggregate counts and metrics only. It does not write issue
 titles, pair IDs, repositories, labels by pair, or per-pair scores.
 
+Run the command from the repository root to reproduce the retrospective
+sensitivity with the private source table and frozen split used above:
+
+```sh
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 \
+  timeout -k 10s 600s /home/satyal/cse-572/Project/.venv/bin/python \
+  scripts/experiment_dev_issue_title_cosine.py \
+  --table /home/satyal/cse-572/Project/data/private/research/natural-cohort-2026-11/table.json \
+  --split data/natural-cohort-2026-11/sealed-split.json \
+  --output /tmp/collisionguard-issue-title-aggregate.json
+```
+
 Other reported measures include average precision with repository-clustered
 bootstrap intervals, ROC AUC, thresholded precision/recall/F1, and six paired
 AP differences. The paired differences are exploratory and are not corrected for
