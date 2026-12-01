@@ -1,0 +1,109 @@
+{
+  "generated_at": "2026-11-29T21:40:14Z",
+  "collector_schema": "history-first-parent-anchor-v1",
+  "cut_basis": "earliest_pr_created_retrospective_proxy",
+  "cut_note": "The cut is the earlier PR creation time. It is a retrospective proxy for dispatch, not the dispatch timestamp.",
+  "scope": {
+    "records": 25,
+    "repositories": 25,
+    "manifest_pairs": 25,
+    "full_manifest": {
+      "pairs": 652,
+      "repositories": 598
+    }
+  },
+  "coverage": {
+    "ok": 25,
+    "failed": 0,
+    "clone_ok": 25,
+    "anchor_available": 24,
+    "no_anchor": 1,
+    "with_90d_history": 23
+  },
+  "failures": {},
+  "clone": {
+    "measured": 25,
+    "reused": 0,
+    "seconds_total": 114.75,
+    "seconds_median": 2.059,
+    "seconds_p90": 5.434,
+    "seconds_max": 31.146,
+    "bytes_total": 538651221,
+    "bytes_median": 621089,
+    "bytes_p90": 34086922,
+    "bytes_max": 219453356
+  },
+  "history": {
+    "records": 24,
+    "commits_total_before_sum": 176552,
+    "commits_90d_sum": 8570,
+    "path_events_90d_sum": 50863,
+    "authors_90d_sum": 904
+  },
+  "legacy_comparison": {
+    "records": 24,
+    "total_commits_greater": 6,
+    "total_commits_less": 0,
+    "total_commits_excess": 88,
+    "window_commits_greater": 6,
+    "window_commits_less": 0,
+    "window_commits_excess": 88
+  },
+  "runtime": {
+    "elapsed_seconds": 374.096,
+    "query_seconds_median": 3.592,
+    "query_seconds_p90": 67.42,
+    "query_seconds_max": 200.358
+  },
+  "checkpoint": {
+    "bad_lines": 0,
+    "stale_skipped": 0
+  },
+  "caveats": [
+    "The cut time is a retrospective proxy for dispatch, not the dispatch timestamp.",
+    "Anchoring excludes branches merged after the cut. A later clone cannot recover force-pushed or deleted history.",
+    "Clone time and size come from the measured blobless, no-checkout clones. The measured repositories are not a random sample of the full manifest, so the projection is a coarse scenario range, not a confidence interval.",
+    "Full-run estimates assume measured clone cost scales with the number of unique repositories and history-query cost with pairs. Network limits, per-clone caps and scratch quota can change the result.",
+    "This summary contains counts and totals only. Per-pair records stay in the private scratch checkpoint."
+  ],
+  "full_run_estimate": {
+    "basis": {
+      "measured_clones": 25,
+      "unique_repositories": 598,
+      "pairs": 652,
+      "clone_seconds_median": 2.059,
+      "clone_seconds_mean": 4.59,
+      "clone_seconds_p90": 5.434,
+      "clone_seconds_max": 31.146,
+      "query_seconds_median": 3.592,
+      "query_seconds_p90": 67.42,
+      "query_seconds_max": 200.358,
+      "clone_bytes_median": 621089,
+      "clone_bytes_mean": 21546048,
+      "clone_bytes_p90": 34086922
+    },
+    "projected_wall": {
+      "4": {
+        "wall_seconds_lower": 1117,
+        "wall_seconds_central": 1590,
+        "wall_seconds_upper": 14752,
+        "wall_seconds_observed_max": 46643
+      },
+      "8": {
+        "wall_seconds_lower": 558,
+        "wall_seconds_central": 795,
+        "wall_seconds_upper": 7376,
+        "wall_seconds_observed_max": 23322
+      }
+    },
+    "projected_storage": {
+      "lower_bytes": 482834588,
+      "central_bytes": 16749898368,
+      "upper_bytes": 26499173162
+    },
+    "asu_trigger": {
+      "condition": "Pilot has at least 24 of 25 pairs with a valid clone and anchor, no timeout or lock failure, free cluster scratch above twice the projected upper storage, and the 8-worker observed-max projection below the 8-hour Slurm limit.",
+      "command": "sbatch slurm/history-full.sbatch"
+    }
+  }
+}
