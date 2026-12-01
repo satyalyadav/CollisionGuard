@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/tmp/collisionguard-recovery.Skd9CA/pr-verification/scripts/hybrid_file_predictor.py", line 143, in <module>
+    main()
+    ~~~~^^
+  File "/tmp/collisionguard-recovery.Skd9CA/pr-verification/scripts/hybrid_file_predictor.py", line 138, in main
+    index = PinnedIndex(args.repo, args.commit)
+  File "/tmp/collisionguard-recovery.Skd9CA/pr-verification/scripts/hybrid_file_predictor.py", line 73, in __init__
+    eligible = {oid for line in sizes for oid, size in [line.decode('ascii').split()] if int(size) <= MAX_BLOB}
+                                                                                         ~~~^^^^^^
+ValueError: invalid literal for int() with base 10: 'missing'

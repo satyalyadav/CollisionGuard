@@ -1,0 +1,2 @@
+ts	phase	decision	why	evidence	result
+2026-12-01T22:00:41Z	start	began hill-climb run; read audit trails, PROGRESS, research notes, phase2 handoff	prior rows in prestart and pre-dispatch logs end 2026-12-01T20:21Z; this run did not write them	.audit/hillclimb-2026-12-01.tsv row 1; this session	open
