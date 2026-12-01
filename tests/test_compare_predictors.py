@@ -163,13 +163,107 @@ class InputCoverageTests(unittest.TestCase):
         no_results = cp.rows_from_table(table, None)
         self.assertEqual(cp._features(no_results[0])["tree"], 0.0)
 
-    def test_identical_task_pair_fails_clearly_instead_of_disappearing(self):
+    def test_identical_task_pair_is_retained_for_manifest_validation(self):
         table = {"pairs": [
             {"instance_id": "same", "repo": "org/a", "label": "clean",
              "title_a": "  Same task  ", "title_b": "Same task"},
         ]}
-        with self.assertRaisesRegex(ValueError, "same normalized task"):
-            cp.rows_from_table(table, None)
+        rows = cp.rows_from_table(table, None)
+        self.assertEqual([row["instance_id"] for row in rows], ["same"])
+        eligible, excluded = cp.scorable_rows(rows)
+        self.assertEqual(eligible, [])
+        self.assertEqual(excluded, 1)
+
+    def test_identical_task_rows_stay_frozen_but_are_excluded_from_both_stages(self):
+        rows = cp.synthetic_rows(n_repos=120, seed=7)
+        initial_manifest = sealed.freeze(rows)
+        dev_rows, test_rows = sealed.split_rows(initial_manifest, rows)
+
+        dev_shared, dev_duplicate = dev_rows[0], dev_rows[1]
+        test_duplicate = test_rows[0]
+        shared_identity = "identity from excluded sealed row"
+        dev_shared["task_a"] = shared_identity
+        test_duplicate["task_a"] = shared_identity
+        test_duplicate["task_b"] = shared_identity
+        dev_duplicate["task_b"] = dev_duplicate["task_a"]
+
+        manifest = sealed.freeze(rows, frozen_at="2026-11-30T00:00:00+00:00")
+        frozen_dev, frozen_test = sealed.verify_against_rows(manifest, rows)
+        frozen_dev_ids = {row["instance_id"] for row in frozen_dev}
+        frozen_test_ids = {row["instance_id"] for row in frozen_test}
+        self.assertIn(dev_duplicate["instance_id"], frozen_dev_ids)
+        self.assertIn(test_duplicate["instance_id"], frozen_test_ids)
+
+        dev = cp.analyse_dev(frozen_dev, frozen_test, n_boot=N_BOOT)
+        train_ids = {row["instance_id"] for row in dev["_train_rows"]}
+        self.assertNotIn(dev_duplicate["instance_id"], train_ids)
+        self.assertNotIn(dev_shared["instance_id"], train_ids)
+        self.assertEqual(dev["eligibility"]["development"], {
+            "frozen_pairs": len(frozen_dev),
+            "eligible_pairs": len(frozen_dev) - 1,
+            "identical_task_exclusions": 1,
+        })
+        self.assertEqual(dev["eligibility"]["sealed_test"], {
+            "frozen_pairs": len(frozen_test),
+            "eligible_pairs": len(frozen_test) - 1,
+            "identical_task_exclusions": 1,
+        })
+        dev_artifact = json.dumps(cp._clean(cp._public(dev)))
+        self.assertNotIn(test_duplicate["instance_id"], dev_artifact)
+        self.assertNotIn(shared_identity, dev_artifact)
+
+        original_scorers = dict(cp.SCORERS)
+        seen_test_ids = []
+
+        def capture_test_rows(name):
+            def score(train, test, config=None):
+                seen_test_ids.append({row["instance_id"] for row in test})
+                return original_scorers[name](train, test, config)
+            return score
+
+        with mock.patch.dict(cp.SCORERS,
+                             {name: capture_test_rows(name) for name in cp.PREDICTORS}):
+            result = cp.analyse_test(frozen_test, dev, n_boot=N_BOOT)
+        self.assertTrue(seen_test_ids)
+        self.assertTrue(all(test_duplicate["instance_id"] not in ids
+                            for ids in seen_test_ids))
+        self.assertNotIn(test_duplicate["instance_id"],
+                         {row["instance_id"] for row in result["scores"]})
+
+        eligible_test_rows, exclusions = cp.scorable_rows(frozen_test)
+        flipped_test = [dict(row, label=1 - row["label"]) for row in frozen_test]
+        flipped_eligible, flipped_excluded = cp.scorable_rows(flipped_test)
+        self.assertEqual(exclusions, 1)
+        self.assertEqual(flipped_excluded, exclusions)
+        self.assertEqual({row["instance_id"] for row in flipped_eligible},
+                         {row["instance_id"] for row in eligible_test_rows})
+        self.assertEqual(result["records"], len(eligible_test_rows))
+
+    def test_missing_non_title_pair_still_fails_full_manifest_check(self):
+        rows = cp.synthetic_rows(n_repos=120, seed=9)
+        rows[0]["task_b"] = rows[0]["task_a"]
+        manifest = sealed.freeze(rows)
+        missing_row = next(row for row in rows
+                           if row["instance_id"] != rows[0]["instance_id"]
+                           and row["task_a"] != row["task_b"])
+        incomplete = [row for row in rows if row["instance_id"] != missing_row["instance_id"]]
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            sealed_path, out_dir = tmp / "sealed.json", tmp / "out"
+            ledger = tmp / "ledger.json"
+            sealed_path.write_text(json.dumps(manifest), encoding="utf-8")
+            original_load = cp.load_rows
+            cp.load_rows = lambda *a, **k: (incomplete, "tablesha")
+            try:
+                with mock.patch.object(cp, "analyse_dev") as fit:
+                    with self.assertRaisesRegex(sealed.SealedSplitError, "pair ids"):
+                        cp.main(["--stage", "dev", "--sealed", str(sealed_path),
+                                 "--ledger", str(ledger), "--out-dir", str(out_dir)])
+                    fit.assert_not_called()
+            finally:
+                cp.load_rows = original_load
+            self.assertFalse((out_dir / "comparison-dev.json").exists())
+            self.assertFalse(ledger.exists())
 
 
 class TestStageTests(unittest.TestCase):
@@ -248,6 +342,13 @@ class OutputTests(unittest.TestCase):
             self.assertIn(name, table)
             self.assertIn(name, markdown)
         self.assertIn("Caveats", markdown)
+
+    def test_markdown_reports_frozen_and_eligible_denominators(self):
+        markdown = cp.format_markdown(self.dev, "Title")
+        self.assertIn("Eligibility counts", markdown)
+        self.assertIn("- Development:", markdown)
+        self.assertIn("- Sealed test:", markdown)
+        self.assertIn("Development CV used", markdown)
 
     def test_calibration_plot_is_written(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -102,12 +102,21 @@ artifact's scores on this split.
 python3 scripts/compare_predictors.py --stage all
 ```
 
-The loader parses one source table that contains both sides. Before any fitting,
-the script checks manifest ids and repository assignments. It hashes stripped
-task text from both sides to remove every development pair that shares either
-task with a sealed pair. Development cross-validation, boosting selection,
-threshold selection, and the final refit all use that same purged development
-list.
+The loader parses one source table that contains both sides. Before excluding
+anything, the script checks every source pair id and repository against the
+complete frozen manifest. It then excludes a pair from scoring when both titles
+have the same `task_id` (the schema's SHA-256 of stripped task text). Those rows
+stay in full-manifest verification and are excluded from both development and
+sealed scoring without consulting labels. The report gives frozen, eligible,
+and identical-task exclusion counts for each side. The historical distinct-task
+benchmark excluded seven such pairs from 673.
+
+Development fitting also hashes task text from every frozen sealed row, including
+rows excluded from scoring, and removes any eligible development pair that
+shares either task identity. Cross-validation, boosting selection, threshold
+selection, and the final refit use the same purged development list. The report
+states the final development CV denominator after both eligibility exclusions
+and the cross-side task purge.
 
 Sealed labels and model features do not enter development fitting, development
 label counts, or development artifacts. The development stage uses sealed rows
@@ -119,10 +128,12 @@ while a scorer or freezer holds the lock. The freezer uses this same lock.
 
 The loader keeps every table pair instead of dropping rows that lack optional
 file-footprint results. If a footprint is absent, the tree-size feature uses
-`tree_files=0`, as `pair_features` defines. Side-specific coverage counts are
-reported. Pairs whose two titles have the same stripped task identity fail
-clearly because the evaluation schema cannot score them. The loader does not
-silently remove either kind of pair or re-freeze the split.
+`tree_files=0`, as `pair_features` defines. Side-specific development coverage
+counts cover eligible development rows used after the task-identity purge.
+Identical-task rows are excluded only after full manifest verification; the
+development report's eligibility summary contains counts only, with no pair ids
+or task text. Development output includes no sealed outcome metrics, IDs, or
+task text.
 
 ```sh
 python3 scripts/compare_predictors.py --stage dev --markdown docs/evaluation/comparison-dev.md

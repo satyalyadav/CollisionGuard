@@ -94,8 +94,12 @@ CAVEATS = (
     "The sealed-run calibrator uses development-only scores after boosting settings were selected "
     "on the same folds; sealed log loss evaluates that full procedure.",
     "The loader parses one source table containing both sides. Development fitting receives only "
-    "purged development rows; real sealed labels and model features are used only after "
-    "the test run reserves the ledger.",
+    "eligible, purged development rows. Identical-task exclusions use the schema task id; all "
+    "sealed-side task identities still participate in the development purge. Sealed labels do not "
+    "enter development fitting, aggregates or artifacts; held-out outcome metrics are computed "
+    "only after the test run reserves the ledger.",
+    "Pairs whose two task ids are identical remain in full manifest verification but are excluded "
+    "from development fitting and sealed scoring. The report gives side-specific counts only.",
     "The cohort was used for earlier cross-validation and for the v0.2 product model, so the "
     "sealed split protects against tuning from now on, not against earlier exposure.",
     "Paired differences across several predictor pairs are exploratory; none is corrected for "
@@ -128,9 +132,6 @@ def rows_from_table(table, file_results=None):
     for iid in sorted(by_id):
         pair = by_id[iid]
         a, b = pair["title_a"], pair["title_b"]
-        if task_id(a) == task_id(b):
-            raise ValueError(
-                f"pair {iid} has the same normalized task on both sides and cannot be scored")
         rows.append({
             "instance_id": iid,
             "repo": pair["repo"],
@@ -145,6 +146,13 @@ def rows_from_table(table, file_results=None):
             "agent_b": pair.get("agent_b"),
         })
     return rows
+
+
+def scorable_rows(rows):
+    """Exclude identical normalized-task pairs without consulting labels."""
+    eligible = [row for row in rows
+                if task_id(row["task_a"]) != task_id(row["task_b"])]
+    return eligible, len(rows) - len(eligible)
 
 
 def load_rows(table_path=TABLE, file_results_path=FILE_RESULTS):
@@ -361,8 +369,12 @@ def _score_rows(rows, records, raw, calibrated=None):
 # ---------------------------------------------------------------- stages
 
 def analyse_dev(dev_rows, test_rows, n_boot=1000, seed=SEED):
-    """Purge shared task identities, then cross-validate only the remaining dev rows."""
-    train_rows, purged = drop_shared_task_identity(dev_rows, test_rows)
+    """Exclude identical-task pairs, then purge and cross-validate development rows."""
+    eligible_dev_rows, dev_excluded = scorable_rows(dev_rows)
+    eligible_test_rows, test_excluded = scorable_rows(test_rows)
+    # Use every frozen sealed-side task identity for the privacy purge, including
+    # rows excluded from scoring by the identical-task rule.
+    train_rows, purged = drop_shared_task_identity(eligible_dev_rows, test_rows)
     records = _records(train_rows)
     y = [r["label"] for r in records]
     folds = splits.group_kfold(records, N_SPLITS, seed)
@@ -390,10 +402,23 @@ def analyse_dev(dev_rows, test_rows, n_boot=1000, seed=SEED):
 
     models = {name: summarize(records, raw[name], thresholds[name], n_boot, seed)
               for name in PREDICTORS}
+    eligibility = {
+        "development": {
+            "frozen_pairs": len(dev_rows),
+            "eligible_pairs": len(eligible_dev_rows),
+            "identical_task_exclusions": dev_excluded,
+        },
+        "sealed_test": {
+            "frozen_pairs": len(test_rows),
+            "eligible_pairs": len(eligible_test_rows),
+            "identical_task_exclusions": test_excluded,
+        },
+    }
     result = {
         "stage": "dev",
         "records": len(records),
         "input_dev_pairs": len(dev_rows),
+        "eligibility": eligibility,
         "purged_shared_task_pairs": purged,
         "validation": {"scheme": "repository and task grouped k-fold inside purged development rows",
                        "folds": N_SPLITS, "seed": seed, "leakage_audit_passed": True},
@@ -407,6 +432,7 @@ def analyse_dev(dev_rows, test_rows, n_boot=1000, seed=SEED):
         "_folds": folds,
         "_train_rows": train_rows,    # reused verbatim for the final refit
         "_input_dev_pairs": len(dev_rows),
+        "_eligible_dev_pairs": len(eligible_dev_rows),
     }
     coverage = file_footprint_coverage(train_rows)
     if coverage is not None:
@@ -434,13 +460,18 @@ def drop_shared_task_identity(dev_rows, test_rows):
 
 
 def analyse_test(test_rows, dev, n_boot=1000, seed=SEED):
-    """Refit on the exact purged dev rows and score the sealed pairs."""
+    """Refit on the exact purged dev rows and score eligible sealed pairs."""
     train_rows = dev["_train_rows"]
-    test_records = _records(test_rows)
+    eligible_test_rows, excluded = scorable_rows(test_rows)
+    expected_test_eligibility = dev["eligibility"]["sealed_test"]
+    if (len(test_rows) != expected_test_eligibility["frozen_pairs"]
+            or excluded != expected_test_eligibility["identical_task_exclusions"]):
+        raise ValueError("sealed-side eligibility changed between development and scoring")
+    test_records = _records(eligible_test_rows)
     splits.assert_no_leakage(_records(train_rows), test_records)
     config = dev["boosting"]["selected"]
 
-    raw = {name: SCORERS[name](train_rows, test_rows, config) for name in PREDICTORS}
+    raw = {name: SCORERS[name](train_rows, eligible_test_rows, config) for name in PREDICTORS}
     calibrated = {"prevalence": list(raw["prevalence"])}
     for name in ("tfidf", "logistic", "boosting"):
         calibrator = SigmoidCalibrator().fit(dev["_oof"][name], dev["_labels"])
@@ -456,9 +487,11 @@ def analyse_test(test_rows, dev, n_boot=1000, seed=SEED):
     return {
         "stage": "test",
         "records": len(test_records),
+        "eligibility": dev["eligibility"],
         "fit": {
             "train_pairs": len(train_rows),
             "dev_pairs": dev["_input_dev_pairs"],
+            "eligible_dev_pairs": dev["_eligible_dev_pairs"],
             "dropped_for_shared_task_identities": dev["purged_shared_task_pairs"],
             "boosting": config,
             "thresholds_from": "best F1 on purged development out-of-fold scores",
@@ -466,7 +499,7 @@ def analyse_test(test_rows, dev, n_boot=1000, seed=SEED):
         },
         "models": models,
         "paired_ap_differences": paired_ap(test_records, raw, n_boot, seed),
-        "scores": _score_rows(test_rows, test_records, raw, calibrated),
+        "scores": _score_rows(eligible_test_rows, test_records, raw, calibrated),
         "dev_models": {
             name: {key: dev["models"][name][key] for key in
                    ("average_precision", "ap_interval", "roc_auc", "prevalence")}
@@ -474,7 +507,7 @@ def analyse_test(test_rows, dev, n_boot=1000, seed=SEED):
         },
         "optional_file_footprints": {
             "development_fit": file_footprint_coverage(train_rows),
-            "sealed_score": file_footprint_coverage(test_rows),
+            "sealed_score": file_footprint_coverage(eligible_test_rows),
         },
     }
 
@@ -511,6 +544,14 @@ def format_table(result):
 
 def format_markdown(result, title):
     stage = result["stage"]
+    eligibility = result["eligibility"]
+    eligibility_lines = [
+        "Eligibility counts (frozen pairs, eligible pairs, identical-task exclusions):",
+        ("- Development: {frozen_pairs}, {eligible_pairs}, {identical_task_exclusions}".format(
+            **eligibility["development"])),
+        ("- Sealed test: {frozen_pairs}, {eligible_pairs}, {identical_task_exclusions}".format(
+            **eligibility["sealed_test"])),
+    ]
     rows = [
         "| Predictor | AP (95% interval) | AP minus prevalence | ROC AUC | Precision | Recall "
         "| F1 | Brier | Log loss | ECE |",
@@ -545,9 +586,17 @@ def format_markdown(result, title):
             f"{_f(result['models']['prevalence'].get('brier_constant'))}.")
     prevalence_note = ("the training-fold conflict rate" if stage == "dev"
                        else "the full development conflict rate")
+    denominator_note = (
+        f"Development CV used {result['records']} records after cross-side task purging "
+        f"removed {result['purged_shared_task_pairs']} of "
+        f"{eligibility['development']['eligible_pairs']} eligible development pairs."
+        if stage == "dev" else
+        f"Sealed scoring used {result['records']} eligible test records."
+    )
     return "\n".join([
         f"# {title}", "",
-        f"Stage: {stage}. Pairs {result['records']}. Repository-clustered bootstrap intervals.", "",
+        f"Stage: {stage}. Records {result['records']}. Repository-clustered bootstrap intervals.", "",
+        *eligibility_lines, "", denominator_note, "",
         *rows, "",
         "Supervised-model thresholds use best F1 on purged development out-of-fold scores. "
         f"Prevalence uses {prevalence_note}. {calibration_note}", "",
@@ -606,6 +655,13 @@ def _emit(result, stage, out_dir, markdown_parts):
     print(format_table(result))
     if stage == "dev":
         print(f"boosting settings chosen on development folds: {result['boosting']['selected']}")
+    for side_name in ("development", "sealed_test"):
+        counts = result["eligibility"][side_name]
+        print(f"{side_name}: {counts['frozen_pairs']} frozen, {counts['eligible_pairs']} "
+              f"eligible, {counts['identical_task_exclusions']} identical-task exclusions")
+    if stage == "dev":
+        print(f"development CV records after cross-side task purge: {result['records']} "
+              f"({result['purged_shared_task_pairs']} eligible pairs purged)")
     if out_dir:
         _write_json(out_dir / f"comparison-{stage}.json", _public(result))
         print(f"wrote {out_dir / ('comparison-' + stage + '.json')}")
@@ -648,7 +704,7 @@ def main(argv=None):
         out_dir = args.out_dir or PUBLIC_DIR
     dev_rows, test_rows = sealed.verify_against_rows(manifest, rows)
     print(f"{'synthetic' if args.synthetic else 'natural cohort'}: "
-          f"{len(dev_rows)} development pairs, {len(test_rows)} sealed pairs "
+          f"{len(dev_rows)} frozen development pairs, {len(test_rows)} frozen sealed pairs "
           f"(manifest {manifest['manifest_sha256'][:12]})")
     if args.synthetic:
         print("Synthetic data: this checks the pipeline, not prediction quality.")
