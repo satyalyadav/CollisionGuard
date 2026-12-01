@@ -3,6 +3,8 @@
 import copy
 import csv
 import json
+import multiprocessing
+import os
 import sys
 import tempfile
 import unittest
@@ -23,6 +25,24 @@ def make_rows(n_repos=60, per_repo=(1, 2, 3)):
             rows.append({"instance_id": f"p-{r:03d}-{k}", "repo": f"Org/Repo{r:03d}",
                          "label": (r + k) % 4 == 0})
     return rows
+
+
+def _hold_test_run(path, ready, release, outcomes):
+    try:
+        with sealed.reserve_test_run(path, "manifest"):
+            ready.set()
+            if not release.wait(10):
+                raise RuntimeError("test did not release the reservation")
+    except BaseException as exc:
+        outcomes.put(type(exc).__name__)
+    else:
+        outcomes.put("completed")
+
+
+def _crash_after_test_run(path, ready):
+    with sealed.reserve_test_run(path, "manifest"):
+        ready.set()
+        os._exit(23)
 
 
 class RuleTests(unittest.TestCase):
@@ -145,6 +165,95 @@ class LedgerTests(unittest.TestCase):
             sealed.append_ledger(path, {"manifest_sha256": "abc", "run_at": "t2"})
             self.assertEqual(len(sealed.read_ledger(path)), 2)
 
+    def test_legacy_entry_without_manifest_digest_blocks_scoring(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "ledger.json"
+            sealed.append_ledger(path, {"run_at": "legacy"})
+            with self.assertRaises(sealed.SealedSplitError):
+                sealed.check_unopened(sealed.read_ledger(path), "abc")
+
+    def test_failure_after_reservation_remains_in_ledger(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "ledger.json"
+            with self.assertRaisesRegex(RuntimeError, "synthetic failure"):
+                with sealed.reserve_test_run(path, "abc"):
+                    raise RuntimeError("synthetic failure")
+            entries = sealed.read_ledger(path)
+            self.assertEqual(len(entries), 1)
+            self.assertEqual(entries[0]["status"], "failed")
+            with self.assertRaises(sealed.SealedSplitError):
+                with sealed.reserve_test_run(path, "abc"):
+                    self.fail("a failed run must still block an implicit rerun")
+            with sealed.reserve_test_run(path, "abc", allow_rerun=True):
+                pass
+            entries = sealed.read_ledger(path)
+            self.assertEqual([entry["status"] for entry in entries],
+                             ["failed", "completed"])
+
+    def test_process_exit_after_reservation_leaves_a_durable_block(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "ledger.json"
+            context = multiprocessing.get_context("spawn")
+            ready = context.Event()
+            process = context.Process(target=_crash_after_test_run,
+                                      args=(str(path), ready))
+            process.start()
+            try:
+                self.assertTrue(ready.wait(10), "process did not reserve the ledger")
+            finally:
+                process.join(10)
+                if process.is_alive():
+                    process.terminate()
+                    process.join(5)
+            self.assertEqual(process.exitcode, 23)
+            entries = sealed.read_ledger(path)
+            self.assertEqual([entry["status"] for entry in entries], ["started"])
+            with self.assertRaises(sealed.SealedSplitError):
+                with sealed.reserve_test_run(path, "manifest"):
+                    self.fail("a crashed run must block an implicit rerun")
+            with sealed.reserve_test_run(path, "manifest", allow_rerun=True):
+                pass
+            self.assertEqual([entry["status"] for entry in sealed.read_ledger(path)],
+                             ["started", "completed"])
+
+    def test_manifest_change_before_reservation_aborts_scoring(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            rows = make_rows()
+            original = sealed.freeze(rows, frozen_at="2026-11-30T00:00:00+00:00")
+            changed = sealed.freeze(rows, salt="changed",
+                                    frozen_at="2026-11-30T00:00:00+00:00")
+            manifest_path, ledger = tmp / "manifest.json", tmp / "ledger.json"
+            manifest_path.write_text(json.dumps(changed), encoding="utf-8")
+            with self.assertRaisesRegex(sealed.SealedSplitError, "manifest changed"):
+                with sealed.reserve_test_run(
+                        ledger, original["manifest_sha256"], manifest_path=manifest_path):
+                    self.fail("a replaced manifest must not be scored")
+            self.assertEqual(sealed.read_ledger(ledger), [])
+
+    def test_allow_rerun_cannot_race_an_active_scorer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "ledger.json"
+            context = multiprocessing.get_context("spawn")
+            ready, release, outcomes = context.Event(), context.Event(), context.Queue()
+            process = context.Process(target=_hold_test_run,
+                                      args=(str(path), ready, release, outcomes))
+            process.start()
+            try:
+                self.assertTrue(ready.wait(10), "first process did not reserve the ledger")
+                with self.assertRaisesRegex(sealed.SealedSplitError, "in progress"):
+                    with sealed.reserve_test_run(path, "manifest", allow_rerun=True):
+                        self.fail("a rerun raced an active scorer")
+                self.assertEqual(len(sealed.read_ledger(path)), 1)
+            finally:
+                release.set()
+                process.join(10)
+                if process.is_alive():
+                    process.terminate()
+                    process.join(5)
+            self.assertEqual(process.exitcode, 0)
+            self.assertEqual(outcomes.get(timeout=5), "completed")
+
 
 class FreezeScriptTests(unittest.TestCase):
     def write_pairs(self, directory, rows):
@@ -173,6 +282,17 @@ class FreezeScriptTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 freezer.main(args)
             freezer.main(args + ["--force"])
+
+    def test_freeze_cannot_race_an_active_test_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pairs = self.write_pairs(tmp, make_rows())
+            out, ledger = Path(tmp) / "sealed.json", Path(tmp) / "ledger.json"
+            with sealed.reserve_test_run(ledger, "active"):
+                with self.assertRaises(SystemExit):
+                    freezer.main(["--pairs", str(pairs), "--out", str(out),
+                                  "--ledger", str(ledger), "--force",
+                                  "--repos-out", str(Path(tmp) / "repos.txt")])
+                self.assertFalse(out.exists())
 
     def test_source_hash_ignores_windows_line_endings(self):
         with tempfile.TemporaryDirectory() as tmp:

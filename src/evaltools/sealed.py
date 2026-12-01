@@ -12,8 +12,13 @@ moment of the freeze. It does not mean the pairs were never seen before: the
 natural cohort was already used for cross-validation and for building the v0.2
 product model, and the manifest says so.
 """
+import errno
 import hashlib
 import json
+import os
+import tempfile
+import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 
 PROTOCOL_VERSION = 'sealed-split-1'
@@ -182,12 +187,24 @@ def split_rows(manifest, rows):
 
 
 def verify_against_rows(manifest, rows):
-    """Check that the manifest lists exactly these rows and nothing else."""
+    """Check that both sides contain exactly the frozen pair ids."""
     dev, test = split_rows(manifest, rows)
-    listed = len(manifest['dev_ids']) + len(manifest['test_ids'])
-    if len(dev) + len(test) != listed:
-        raise SealedSplitError('manifest lists %d pairs but %d were supplied'
-                               % (listed, len(dev) + len(test)))
+    expected = {
+        "development": set(manifest["dev_ids"]),
+        "test": set(manifest["test_ids"]),
+    }
+    actual = {
+        "development": {row["instance_id"] for row in dev},
+        "test": {row["instance_id"] for row in test},
+    }
+    for side_name in ("development", "test"):
+        missing = expected[side_name] - actual[side_name]
+        extra = actual[side_name] - expected[side_name]
+        if missing or extra:
+            raise SealedSplitError(
+                "%s pair ids do not match the frozen manifest "
+                "(missing %s, extra %s)" %
+                (side_name, sorted(missing)[:3], sorted(extra)[:3]))
     return dev, test
 
 
@@ -198,25 +215,155 @@ def read_ledger(path):
     entries = json.loads(path.read_text(encoding='utf-8'))
     if not isinstance(entries, list):
         raise SealedSplitError('ledger must be a JSON list')
+    if not all(isinstance(entry, dict) for entry in entries):
+        raise SealedSplitError('ledger entries must be JSON objects')
     return entries
 
 
 def check_unopened(ledger, manifest_sha256, allow_rerun=False):
-    """Refuse a second look at the sealed set unless the rerun is explicit."""
-    earlier = [e for e in ledger if e.get('manifest_sha256') == manifest_sha256]
+    """Refuse a second look unless the rerun is explicit.
+
+    Entries without a manifest digest predate this ledger field. Treat them as
+    relevant to every manifest so an older run cannot silently reopen the split.
+    """
+    earlier = [entry for entry in ledger
+               if entry.get('manifest_sha256') in (None, manifest_sha256)]
     if earlier and not allow_rerun:
         raise SealedSplitError(
-            'the sealed test set was already scored on %s; pass --allow-rerun to score it again '
-            'and keep the earlier entry in the ledger' % earlier[-1].get('run_at'))
+            'the sealed test set already has a ledger entry; pass --allow-rerun '
+            'to score it again and keep the earlier entry')
     return earlier
 
 
-def append_ledger(path, entry):
+def write_text_atomic(path, text):
+    """Atomically replace a UTF-8 text file and flush it to disk."""
     path = _as_path(path)
-    entries = read_ledger(path)
-    entries.append(entry)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(entries, indent=2, sort_keys=True) + '\n', encoding='utf-8')
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(
+                mode='w', encoding='utf-8', newline='', dir=path.parent,
+                prefix=path.name + '.', suffix='.tmp', delete=False) as handle:
+            temporary = handle.name
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+        temporary = None
+        if hasattr(os, 'O_DIRECTORY'):
+            descriptor = os.open(str(path.parent), os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(descriptor)
+            finally:
+                os.close(descriptor)
+    finally:
+        if temporary is not None:
+            try:
+                os.unlink(temporary)
+            except FileNotFoundError:
+                pass
+
+
+def write_json_atomic(path, value):
+    write_text_atomic(path, json.dumps(value, indent=2, sort_keys=True) + '\n')
+
+
+def _write_ledger(path, entries):
+    write_json_atomic(path, entries)
+
+
+@contextmanager
+def ledger_lock(path):
+    """Acquire the cross-process lock shared by scoring and split freezing.
+
+    A sidecar lock remains next to the ledger because replacing the ledger file
+    itself would let another process lock a different inode.
+    """
+    path = _as_path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = path.with_name(path.name + '.lock')
+    with open(lock_path, 'a+b') as handle:
+        try:
+            if os.name == 'nt':
+                import msvcrt
+                handle.seek(0)
+                if not handle.read(1):
+                    handle.write(b'\0')
+                    handle.flush()
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            busy = isinstance(exc, BlockingIOError) or exc.errno in (
+                errno.EACCES, errno.EAGAIN, errno.EDEADLK)
+            if busy:
+                raise SealedSplitError(
+                    'a sealed test run or split freeze is already in progress') from exc
+            raise
+        try:
+            yield
+        finally:
+            if os.name == 'nt':
+                import msvcrt
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
+@contextmanager
+def reserve_test_run(path, manifest_sha256, allow_rerun=False,
+                     manifest_path=None, metadata=None):
+    """Durably reserve and hold one sealed scoring run until it finishes."""
+    with ledger_lock(path):
+        if manifest_path is not None:
+            current = json.loads(_as_path(manifest_path).read_text(encoding='utf-8'))
+            verify_manifest(current)
+            if current['manifest_sha256'] != manifest_sha256:
+                raise SealedSplitError(
+                    'the frozen manifest changed before the test run could be reserved')
+        entries = read_ledger(path)
+        check_unopened(entries, manifest_sha256, allow_rerun)
+        entry = {
+            'run_id': uuid.uuid4().hex,
+            'run_at': datetime.now(timezone.utc).isoformat(),
+            'manifest_sha256': manifest_sha256,
+            'allow_rerun': bool(allow_rerun),
+            'status': 'started',
+        }
+        for key, value in (metadata or {}).items():
+            if key in entry:
+                raise ValueError('reservation metadata cannot replace %r' % key)
+            entry[key] = value
+        entries.append(entry)
+        _write_ledger(path, entries)
+        try:
+            yield entry
+        except BaseException as exc:
+            entry['status'] = 'failed'
+            entry['finished_at'] = datetime.now(timezone.utc).isoformat()
+            entry['failure_type'] = type(exc).__name__
+            try:
+                _write_ledger(path, entries)
+            except OSError:
+                # The durable started entry still blocks an implicit rerun.
+                pass
+            raise
+        else:
+            entry['status'] = 'completed'
+            entry['finished_at'] = datetime.now(timezone.utc).isoformat()
+            _write_ledger(path, entries)
+
+
+def append_ledger(path, entry):
+    """Append one ledger entry under the shared lock with an atomic replacement."""
+    with ledger_lock(path):
+        entries = read_ledger(path)
+        entries.append(dict(entry))
+        _write_ledger(path, entries)
 
 
 def _as_path(path):

@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -29,26 +30,40 @@ class DevelopmentStageTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.rows, cls.manifest, cls.dev_rows, cls.test_rows = setup()
-        cls.dev = cp.analyse_dev(cls.dev_rows, n_boot=N_BOOT)
+        cls.dev = cp.analyse_dev(cls.dev_rows, cls.test_rows, n_boot=N_BOOT)
 
     def test_all_four_predictors_are_reported(self):
         self.assertEqual(set(self.dev["models"]), set(cp.PREDICTORS))
         for name in cp.PREDICTORS:
             summary = self.dev["models"][name]
-            self.assertEqual(summary["pairs"], len(self.dev_rows))
+            self.assertEqual(summary["pairs"], len(self.dev["_train_rows"]))
             self.assertTrue(0 <= summary["average_precision"] <= 1)
 
-    def test_prevalence_scores_exactly_the_prevalence(self):
-        summary = self.dev["models"]["prevalence"]
-        self.assertAlmostEqual(summary["average_precision"], summary["prevalence"])
-        self.assertAlmostEqual(summary["roc_auc"], 0.5)
-        self.assertAlmostEqual(summary["brier"], summary["brier_constant"])
+    def test_dev_prevalence_uses_only_each_fold_training_rate(self):
+        records = cp._records(self.dev["_train_rows"])
+        expected = [None] * len(records)
+        labels = [record["label"] for record in records]
+        for train, held_out in self.dev["_folds"]:
+            rate = sum(labels[index] for index in train) / len(train)
+            for index in held_out:
+                expected[index] = rate
+        actual = [row["prevalence"] for row in self.dev["scores"]]
+        self.assertEqual(actual, expected)
+        self.assertNotIn("brier", self.dev["models"]["prevalence"])
 
-    def test_every_score_is_out_of_fold_and_present(self):
+    def test_every_raw_score_is_out_of_fold_and_present(self):
         for row in self.dev["scores"]:
             for name in cp.PREDICTORS:
                 self.assertIsNotNone(row[name])
-                self.assertTrue(0 <= row[f"{name}_calibrated"] <= 1)
+                self.assertNotIn(f"{name}_calibrated", row)
+
+    def test_dev_calibration_diagnostics_are_omitted(self):
+        for name in cp.PREDICTORS:
+            summary = self.dev["models"][name]
+            self.assertNotIn("brier", summary)
+            self.assertNotIn("log_loss", summary)
+            self.assertNotIn("ece", summary)
+            self.assertNotIn("reliability", summary)
 
     def test_boosting_settings_come_from_the_fixed_grid(self):
         self.assertIn(self.dev["boosting"]["selected"], list(cp.BOOSTING_GRID))
@@ -74,33 +89,104 @@ class DevelopmentStageTests(unittest.TestCase):
             scores = [r[name] for r in self.dev["scores"]]
             self.assertIn(thr, scores)
 
-    def test_sealed_labels_cannot_change_development_results(self):
-        flipped = [dict(r, label=1 - r["label"]) for r in self.test_rows]
-        again = cp.analyse_dev(self.dev_rows, n_boot=N_BOOT)
+    def test_sealed_labels_and_features_cannot_change_development_results(self):
+        changed = [dict(r, label=1 - r["label"], features={"poison": 999})
+                   for r in self.test_rows]
+        again = cp.analyse_dev(self.dev_rows, changed, n_boot=N_BOOT)
         self.assertEqual(cp._clean(again["models"]), cp._clean(self.dev["models"]))
-        self.assertEqual(len(flipped), len(self.test_rows))  # flipped labels were never passed in
+        self.assertEqual(cp._clean(again["scores"]), cp._clean(self.dev["scores"]))
+
+    def test_grouped_folds_audit_repository_task_and_pair_leakage(self):
+        records = cp._records(self.dev["_train_rows"])
+        for train, held_out in self.dev["_folds"]:
+            cp.splits.assert_no_leakage(cp.splits.take(records, train),
+                                        cp.splits.take(records, held_out))
+
+    def test_shared_task_is_purged_before_fitting_and_reused_for_refit(self):
+        dev_rows = copy.deepcopy(self.dev_rows)
+        test_rows = copy.deepcopy(self.test_rows)
+        dev_rows[0]["task_a"] = "  repeated task identity  "
+        test_rows[0]["task_b"] = "repeated task identity"
+        original = cp.out_of_fold
+        seen = []
+
+        def capture(name, rows, folds, config=None):
+            seen.append({row["instance_id"] for row in rows})
+            return original(name, rows, folds, config)
+
+        with mock.patch.object(cp, "out_of_fold", side_effect=capture):
+            dev = cp.analyse_dev(dev_rows, test_rows, n_boot=N_BOOT)
+        purged_ids = {row["instance_id"] for row in dev["_train_rows"]}
+        self.assertNotIn(dev_rows[0]["instance_id"], purged_ids)
+        self.assertGreaterEqual(dev["purged_shared_task_pairs"], 1)
+        self.assertTrue(seen)
+        self.assertTrue(all(dev_rows[0]["instance_id"] not in ids for ids in seen))
+        test = cp.analyse_test(test_rows, dev, n_boot=N_BOOT)
+        self.assertEqual(test["fit"]["train_pairs"], len(dev["_train_rows"]))
+        self.assertEqual(test["fit"]["dropped_for_shared_task_identities"],
+                         dev["purged_shared_task_pairs"])
 
     def test_no_sealed_pair_appears_in_development_output(self):
         sealed_ids = set(self.manifest["test_ids"])
         self.assertFalse({r["instance_id"] for r in self.dev["scores"]} & sealed_ids)
+        artifact = json.dumps(cp._clean(cp._public(self.dev)))
+        self.assertFalse(any(iid in artifact for iid in sealed_ids))
+        sealed_tasks = {text for row in self.test_rows
+                        for text in (row["task_a"], row["task_b"])}
+        self.assertFalse(any(text in artifact for text in sealed_tasks))
 
     def test_too_small_a_side_fails_loudly(self):
         with self.assertRaises(Exception):
-            cp.analyse_dev(self.dev_rows[:6], n_boot=N_BOOT)
+            cp.analyse_dev(self.dev_rows[:6], self.test_rows, n_boot=N_BOOT)
+
+
+class InputCoverageTests(unittest.TestCase):
+    def test_missing_optional_footprints_keep_manifest_candidates(self):
+        table = {"pairs": [
+            {"instance_id": "p1", "repo": "org/a", "label": "clean",
+             "title_a": "Fix README", "title_b": "fix readme"},
+            {"instance_id": "p2", "repo": "org/b", "label": "conflict",
+             "title_a": "Add parser", "title_b": "Test parser"},
+        ]}
+        rows = cp.rows_from_table(
+            table, {"per_pair": [{"instance_id": "p1", "tree_files": 5}]})
+        self.assertEqual({row["instance_id"] for row in rows}, {"p1", "p2"})
+        by_id = {row["instance_id"]: row for row in rows}
+        self.assertTrue(by_id["p1"]["file_footprint_available"])
+        self.assertFalse(by_id["p2"]["file_footprint_available"])
+        self.assertIsNone(by_id["p2"]["tree_files"])
+        self.assertEqual(cp._features(by_id["p2"])["tree"], 0.0)
+        coverage = cp.file_footprint_coverage(rows)
+        self.assertEqual(coverage["available_pairs"], 1)
+        self.assertEqual(coverage["missing_pairs"], 1)
+        self.assertEqual(coverage["fallback"], "tree_files=0")
+        no_results = cp.rows_from_table(table, None)
+        self.assertEqual(cp._features(no_results[0])["tree"], 0.0)
+
+    def test_identical_task_pair_fails_clearly_instead_of_disappearing(self):
+        table = {"pairs": [
+            {"instance_id": "same", "repo": "org/a", "label": "clean",
+             "title_a": "  Same task  ", "title_b": "Same task"},
+        ]}
+        with self.assertRaisesRegex(ValueError, "same normalized task"):
+            cp.rows_from_table(table, None)
 
 
 class TestStageTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.rows, cls.manifest, cls.dev_rows, cls.test_rows = setup()
-        cls.dev = cp.analyse_dev(cls.dev_rows, n_boot=N_BOOT)
-        cls.test = cp.analyse_test(cls.dev_rows, cls.test_rows, cls.dev, n_boot=N_BOOT)
+        cls.dev = cp.analyse_dev(cls.dev_rows, cls.test_rows, n_boot=N_BOOT)
+        cls.test = cp.analyse_test(cls.test_rows, cls.dev, n_boot=N_BOOT)
 
     def test_scores_only_sealed_pairs(self):
         self.assertEqual({r["instance_id"] for r in self.test["scores"]},
                          set(self.manifest["test_ids"]))
         for name in cp.PREDICTORS:
-            self.assertEqual(self.test["models"][name]["pairs"], len(self.test_rows))
+            summary = self.test["models"][name]
+            self.assertEqual(summary["pairs"], len(self.test_rows))
+            self.assertIn("log_loss", summary)
+            self.assertTrue(math.isfinite(summary["log_loss"]))
 
     def test_constant_predictor_uses_the_training_rate(self):
         scores = {r["prevalence"] for r in self.test["scores"]}
@@ -124,16 +210,17 @@ class TestStageTests(unittest.TestCase):
     def test_text_shared_with_sealed_pairs_is_removed_from_training(self):
         a = self.dev_rows[0]
         twin = dict(self.test_rows[0], task_a=a["task_a"], instance_id="twin")
-        kept, dropped = cp.drop_shared_text(self.dev_rows, [twin])
+        kept, dropped = cp.drop_shared_task_identity(self.dev_rows, [twin])
         self.assertGreaterEqual(dropped, 1)
         self.assertEqual(len(kept) + dropped, len(self.dev_rows))
-        shared = {a["task_a"]}
-        self.assertFalse(any(r["task_a"] in shared or r["task_b"] in shared for r in kept))
+        shared = cp.task_id(a["task_a"])
+        self.assertFalse(any(shared in {cp.task_id(r["task_a"]), cp.task_id(r["task_b"])}
+                             for r in kept))
 
     def test_training_never_uses_sealed_labels(self):
         # Changing sealed labels must not change any score, only the evaluation of them.
         flipped = [dict(r, label=1 - r["label"]) for r in self.test_rows]
-        again = cp.analyse_test(self.dev_rows, flipped, self.dev, n_boot=N_BOOT)
+        again = cp.analyse_test(flipped, self.dev, n_boot=N_BOOT)
         for before, after in zip(self.test["scores"], again["scores"]):
             for name in cp.PREDICTORS:
                 self.assertAlmostEqual(before[name], after[name])
@@ -143,8 +230,8 @@ class OutputTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         rows, cls.manifest, dev, test = setup()
-        cls.dev = cp.analyse_dev(dev, n_boot=N_BOOT)
-        cls.test = cp.analyse_test(dev, test, cls.dev, n_boot=N_BOOT)
+        cls.dev = cp.analyse_dev(dev, test, n_boot=N_BOOT)
+        cls.test = cp.analyse_test(test, cls.dev, n_boot=N_BOOT)
         for result in (cls.dev, cls.test):
             result["caveats"] = list(cp.CAVEATS)
 
@@ -179,6 +266,7 @@ class CommandLineTests(unittest.TestCase):
         result = cp.main(["--stage", "dev", "--synthetic", "--n-boot", str(N_BOOT)])
         self.assertEqual(result["stage"], "dev")
         self.assertTrue(result["synthetic"])
+        self.assertNotIn("table_sha256", result)
 
     def test_synthetic_run_can_write_json_and_markdown(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -222,6 +310,86 @@ class CommandLineTests(unittest.TestCase):
                 self.assertEqual(len(sealed.read_ledger(ledger)), 1)
             finally:
                 cp.load_rows = original
+
+    def test_incomplete_manifest_fails_before_development_fitting(self):
+        rows = cp.synthetic_rows(n_repos=120, seed=1)
+        manifest = sealed.freeze(rows)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            sealed_path = tmp / "sealed.json"
+            sealed_path.write_text(json.dumps(manifest), encoding="utf-8")
+            original = cp.load_rows
+            try:
+                for side, missing_id in (
+                        ("development", manifest["dev_ids"][0]),
+                        ("test", manifest["test_ids"][0])):
+                    with self.subTest(side=side):
+                        ledger = tmp / f"ledger-{side}.json"
+                        out_dir = tmp / side
+                        incomplete = [row for row in rows if row["instance_id"] != missing_id]
+                        cp.load_rows = lambda *a, **k: (incomplete, "tablesha")
+                        with mock.patch.object(cp, "analyse_dev") as fit:
+                            with self.assertRaisesRegex(sealed.SealedSplitError, "pair ids"):
+                                cp.main(["--stage", "test", "--sealed", str(sealed_path),
+                                         "--ledger", str(ledger), "--out-dir", str(out_dir)])
+                            fit.assert_not_called()
+                        self.assertFalse(ledger.exists())
+                        self.assertFalse((out_dir / "comparison-test.json").exists())
+            finally:
+                cp.load_rows = original
+
+    def test_output_failure_after_reservation_blocks_implicit_second_run(self):
+        rows = cp.synthetic_rows(n_repos=120, seed=1)
+        manifest = sealed.freeze(rows)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            sealed_path, ledger = tmp / "sealed.json", tmp / "ledger.json"
+            sealed_path.write_text(json.dumps(manifest), encoding="utf-8")
+            original_load, original_emit = cp.load_rows, cp._emit
+            cp.load_rows = lambda *a, **k: (rows, "tablesha")
+
+            def fail_write(*args, **kwargs):
+                raise OSError("synthetic output failure")
+
+            cp._emit = fail_write
+            args = ["--stage", "test", "--sealed", str(sealed_path),
+                    "--ledger", str(ledger), "--out-dir", str(tmp), "--n-boot", "10"]
+            try:
+                with self.assertRaisesRegex(OSError, "synthetic output failure"):
+                    cp.main(args)
+                self.assertEqual(sealed.read_ledger(ledger)[0]["status"], "failed")
+                with self.assertRaises(sealed.SealedSplitError):
+                    cp.main(args)
+                self.assertEqual(len(sealed.read_ledger(ledger)), 1)
+            finally:
+                cp.load_rows, cp._emit = original_load, original_emit
+
+    def test_failure_after_reservation_blocks_implicit_second_run(self):
+        rows = cp.synthetic_rows(n_repos=120, seed=1)
+        manifest = sealed.freeze(rows)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            sealed_path, ledger = tmp / "sealed.json", tmp / "ledger.json"
+            sealed_path.write_text(json.dumps(manifest), encoding="utf-8")
+            original_load, original_test = cp.load_rows, cp.analyse_test
+            cp.load_rows = lambda *a, **k: (rows, "tablesha")
+
+            def fail_after_reservation(*args, **kwargs):
+                self.assertEqual(sealed.read_ledger(ledger)[-1]["status"], "started")
+                raise RuntimeError("synthetic scoring failure")
+
+            cp.analyse_test = fail_after_reservation
+            args = ["--stage", "test", "--sealed", str(sealed_path),
+                    "--ledger", str(ledger), "--out-dir", str(tmp), "--n-boot", "10"]
+            try:
+                with self.assertRaisesRegex(RuntimeError, "synthetic scoring failure"):
+                    cp.main(args)
+                self.assertEqual(sealed.read_ledger(ledger)[0]["status"], "failed")
+                with self.assertRaises(sealed.SealedSplitError):
+                    cp.main(args)
+                self.assertEqual(len(sealed.read_ledger(ledger)), 1)
+            finally:
+                cp.load_rows, cp.analyse_test = original_load, original_test
 
     def test_real_test_stage_is_gated_by_the_ledger(self):
         rows = cp.synthetic_rows(n_repos=120, seed=1)

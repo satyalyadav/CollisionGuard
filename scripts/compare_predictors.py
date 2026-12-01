@@ -16,11 +16,11 @@ The development stage never touches the sealed test pairs:
 
     python3 scripts/compare_predictors.py --stage dev
 
-It runs repository-grouped 5-fold cross-validation inside the development side,
-picks the boosting settings from a small fixed grid on those folds, and fixes the
-decision threshold (best F1 on out-of-fold scores) and the probability
-calibration. The test stage then refits everything on the whole development side
-and scores the sealed side once:
+It removes development pairs that share a normalized task identity with the
+sealed side before grouped 5-fold cross-validation, boosting selection and
+threshold selection. The test stage refits on those same purged development rows,
+fits its calibrators from their out-of-fold scores and scores the sealed side
+once:
 
     python3 scripts/compare_predictors.py --stage test
 
@@ -58,7 +58,7 @@ from evaltools import metrics as m
 from evaltools import sealed, splits
 from evaltools.bootstrap import paired_difference
 from evaltools.report import evaluate
-from evaltools.schema import normalize_records
+from evaltools.schema import normalize_records, task_id
 
 PROTOCOL_VERSION = "sealed-comparison-1"
 PUBLIC_DIR = ROOT / "data/natural-cohort-2026-11"
@@ -87,7 +87,15 @@ CAVEATS = (
     "Retrospective co-active PR pairs, not tasks dispatched from a common queue.",
     "PR titles are written when the PR opens, after coding has started; they proxy the task text.",
     "Labels are merges of final PR heads; prevalence is not a population base rate.",
-    "Development averages are optimistic for boosting: its settings were picked on the same folds.",
+    "Development boosting settings and supervised F1 thresholds use the same fold scores as "
+    "their summaries, so those development metrics are optimistic.",
+    "Development Brier, log loss and ECE are omitted because boosting selection is not nested "
+    "inside the calibration folds.",
+    "The sealed-run calibrator uses development-only scores after boosting settings were selected "
+    "on the same folds; sealed log loss evaluates that full procedure.",
+    "The loader parses one source table containing both sides. Development fitting receives only "
+    "purged development rows; real sealed labels and model features are used only after "
+    "the test run reserves the ledger.",
     "The cohort was used for earlier cross-validation and for the v0.2 product model, so the "
     "sealed split protects against tuning from now on, not against earlier exposure.",
     "Paired differences across several predictor pairs are exploratory; none is corrected for "
@@ -97,34 +105,72 @@ CAVEATS = (
 
 # ---------------------------------------------------------------- data
 
-def load_rows(table_path=TABLE, file_results_path=FILE_RESULTS):
-    """Join the private task text to the public tree sizes, as the product trainer does."""
-    from build_natural_cohort import verify_table  # needs duckdb; kept lazy for --synthetic
-    table = json.loads(Path(table_path).read_text(encoding="utf-8"))
-    verify_table(table)
-    file_results = json.loads(Path(file_results_path).read_text(encoding="utf-8"))
-    if file_results.get("table_sha256") != table["table_sha256"]:
-        raise ValueError("file results belong to a different table")
-    tree = {row["instance_id"]: row.get("tree_files", 0) for row in file_results["per_pair"]}
-    pairs = {pair["instance_id"]: pair for pair in table["pairs"]}
+def rows_from_table(table, file_results=None):
+    """Build all frozen candidates; missing optional footprints use tree_files=0."""
+    pairs = table["pairs"]
+    ids = [str(pair["instance_id"]) for pair in pairs]
+    if len(ids) != len(set(ids)):
+        raise ValueError("task table has duplicate instance ids")
+    by_id = {str(pair["instance_id"]): pair for pair in pairs}
+
+    footprints = {}
+    if file_results is not None:
+        for result in file_results.get("per_pair", []):
+            iid = str(result["instance_id"])
+            if iid not in by_id:
+                raise ValueError(f"file results contain unknown pair id {iid}")
+            if iid in footprints:
+                raise ValueError(f"file results have duplicate pair id {iid}")
+            if result.get("tree_files") is not None:
+                footprints[iid] = result["tree_files"]
+
     rows = []
-    for iid in sorted(tree):
-        pair = pairs[iid]
+    for iid in sorted(by_id):
+        pair = by_id[iid]
         a, b = pair["title_a"], pair["title_b"]
-        if a.strip().casefold() == b.strip().casefold():
-            continue
+        if task_id(a) == task_id(b):
+            raise ValueError(
+                f"pair {iid} has the same normalized task on both sides and cannot be scored")
         rows.append({
             "instance_id": iid,
             "repo": pair["repo"],
             "label": 1 if pair["label"] == "conflict" else 0,
             "task_a": a,
             "task_b": b,
-            "features": pair_features(
-                a, b, language=pair.get("language"), tree_files=tree[iid],
-                same_agent=pair["stratum"] == "same",
-                agent_a=pair.get("agent_a"), agent_b=pair.get("agent_b")),
+            "language": pair.get("language"),
+            "tree_files": footprints.get(iid),
+            "file_footprint_available": iid in footprints,
+            "same_agent": pair.get("stratum") == "same",
+            "agent_a": pair.get("agent_a"),
+            "agent_b": pair.get("agent_b"),
         })
-    return rows, table["table_sha256"]
+    return rows
+
+
+def load_rows(table_path=TABLE, file_results_path=FILE_RESULTS):
+    """Join the private task text to optional public tree sizes."""
+    from build_natural_cohort import verify_table  # needs duckdb; kept lazy for --synthetic
+    table = json.loads(Path(table_path).read_text(encoding="utf-8"))
+    verify_table(table)
+    file_results = None
+    if Path(file_results_path).is_file():
+        file_results = json.loads(Path(file_results_path).read_text(encoding="utf-8"))
+        if file_results.get("table_sha256") != table["table_sha256"]:
+            raise ValueError("file results belong to a different table")
+    return rows_from_table(table, file_results), table["table_sha256"]
+
+
+def file_footprint_coverage(rows):
+    """Report only the supplied side's optional file-footprint coverage."""
+    tracked = [row for row in rows if "file_footprint_available" in row]
+    if not tracked:
+        return None
+    available = sum(bool(row["file_footprint_available"]) for row in tracked)
+    return {
+        "available_pairs": available,
+        "missing_pairs": len(tracked) - available,
+        "fallback": "tree_files=0",
+    }
 
 
 def synthetic_rows(n_repos=90, seed=0):
@@ -188,15 +234,24 @@ def score_logistic(train, test, config=None):
     return [model.predict_proba(r["task_a"], r["task_b"], r["repo"], r["repo"]) for r in test]
 
 
+def _features(row):
+    if "features" in row:
+        return row["features"]
+    return pair_features(
+        row["task_a"], row["task_b"], language=row.get("language"),
+        tree_files=row.get("tree_files"), same_agent=row.get("same_agent", False),
+        agent_a=row.get("agent_a"), agent_b=row.get("agent_b"))
+
+
 def score_boosting(train, test, config=None):
     config = config or BOOSTING_GRID[0]
     y = _labels(train)
     if len(set(y)) < 2:
         raise ValueError("boosting needs both classes in training")
     vectorizer = DictVectorizer(sparse=False)
-    X = vectorizer.fit_transform([r["features"] for r in train])
+    X = vectorizer.fit_transform([_features(r) for r in train])
     model = GradientBoostingClassifier(subsample=0.8, random_state=SEED, **config).fit(X, y)
-    proba = model.predict_proba(vectorizer.transform([r["features"] for r in test]))[:, 1]
+    proba = model.predict_proba(vectorizer.transform([_features(r) for r in test]))[:, 1]
     return [float(v) for v in proba]
 
 
@@ -248,23 +303,14 @@ def _roc_auc(y, s):
     return float(roc_auc_score(y, s)) if len(set(y)) == 2 else float("nan")
 
 
-def crossfit_calibrated(oof, y, folds):
-    """Platt-scale each fold with a calibrator fitted on the other folds' scores."""
-    out = [None] * len(oof)
-    for train, test in folds:
-        calibrator = SigmoidCalibrator().fit([oof[i] for i in train], [y[i] for i in train])
-        for i, value in zip(test, calibrator.predict([oof[i] for i in test])):
-            out[i] = value
-    return out
 
 
-def summarize(records, raw, calibrated, threshold, n_boot, seed):
-    """Ranking metrics use raw scores; probability metrics use calibrated scores."""
+def summarize(records, raw, threshold, n_boot, seed, calibrated=None):
+    """Report ranking metrics; calibration metrics require held-out probabilities."""
     y = [r["label"] for r in records]
     result = evaluate(records, raw, threshold=threshold, n_boot=n_boot, seed=seed,
                       calibrated=False)
-    in_unit = all(0 <= v <= 1 for v in calibrated)
-    return {
+    summary = {
         "pairs": result["n"], "conflicts": result["positives"],
         "prevalence": result["prevalence"], "repositories": result["n_repos"],
         "average_precision": result["average_precision"],
@@ -275,13 +321,18 @@ def summarize(records, raw, calibrated, threshold, n_boot, seed):
         "recall_at_top_20pct": result["recall_at_budget"]["recall"],
         "threshold": threshold,
         "confusion": result["confusion"],
-        "brier": m.brier_score(y, calibrated) if in_unit else float("nan"),
-        "brier_constant": m.prevalence(y) * (1 - m.prevalence(y)),
-        "log_loss": m.log_loss(y, calibrated) if in_unit else float("nan"),
-        "ece": m.expected_calibration_error(y, calibrated) if in_unit else float("nan"),
-        "reliability": m.reliability_table(y, calibrated) if in_unit else [],
         "warnings": [w for w in result["warnings"] if not w.startswith("repo ")],
     }
+    if calibrated is not None:
+        in_unit = all(0 <= value <= 1 for value in calibrated)
+        summary.update({
+            "brier": m.brier_score(y, calibrated) if in_unit else float("nan"),
+            "brier_constant": m.prevalence(y) * (1 - m.prevalence(y)),
+            "log_loss": m.log_loss(y, calibrated) if in_unit else float("nan"),
+            "ece": m.expected_calibration_error(y, calibrated) if in_unit else float("nan"),
+            "reliability": m.reliability_table(y, calibrated) if in_unit else [],
+        })
+    return summary
 
 
 def paired_ap(records, raw_by_name, n_boot, seed):
@@ -294,18 +345,25 @@ def paired_ap(records, raw_by_name, n_boot, seed):
     return out
 
 
-def _score_rows(rows, records, raw, calibrated):
-    return [dict({"instance_id": r["instance_id"], "repo": r["repo"], "label": r["label"]},
-                 **{name: raw[name][i] for name in PREDICTORS},
-                 **{f"{name}_calibrated": calibrated[name][i] for name in PREDICTORS})
-            for i, r in enumerate(rows)]
+def _score_rows(rows, records, raw, calibrated=None):
+    scores = []
+    for i, record in enumerate(records):
+        row = {"instance_id": record["instance_id"], "repo": record["repo"],
+               "label": record["label"]}
+        row.update({name: raw[name][i] for name in PREDICTORS})
+        if calibrated is not None:
+            row.update({f"{name}_calibrated": calibrated[name][i] for name in PREDICTORS})
+        scores.append(row)
+    return scores
+
 
 
 # ---------------------------------------------------------------- stages
 
-def analyse_dev(dev_rows, n_boot=1000, seed=SEED):
-    """Cross-validate inside the development side. Test pairs never reach this function."""
-    records = _records(dev_rows)
+def analyse_dev(dev_rows, test_rows, n_boot=1000, seed=SEED):
+    """Purge shared task identities, then cross-validate only the remaining dev rows."""
+    train_rows, purged = drop_shared_task_identity(dev_rows, test_rows)
+    records = _records(train_rows)
     y = [r["label"] for r in records]
     folds = splits.group_kfold(records, N_SPLITS, seed)
     for train, test in folds:
@@ -317,57 +375,67 @@ def analyse_dev(dev_rows, n_boot=1000, seed=SEED):
     grid = []
     boosting_oof = []
     for config in BOOSTING_GRID:
-        scores = out_of_fold("boosting", dev_rows, folds, config)
+        scores = out_of_fold("boosting", train_rows, folds, config)
         boosting_oof.append(scores)
         grid.append({"config": config, "average_precision": m.average_precision(y, scores)})
     selected = max(range(len(grid)), key=lambda k: (grid[k]["average_precision"], -k))
 
-    rate = sum(y) / len(y)
-    raw = {"prevalence": [rate] * len(y),
-           "tfidf": out_of_fold("tfidf", dev_rows, folds),
-           "logistic": out_of_fold("logistic", dev_rows, folds),
+    raw = {"prevalence": out_of_fold("prevalence", train_rows, folds),
+           "tfidf": out_of_fold("tfidf", train_rows, folds),
+           "logistic": out_of_fold("logistic", train_rows, folds),
            "boosting": boosting_oof[selected]}
-    calibrated = {"prevalence": list(raw["prevalence"])}
-    thresholds = {"prevalence": rate}
+    thresholds = {"prevalence": 0.0}  # the constant baseline flags every pair
     for name in ("tfidf", "logistic", "boosting"):
-        calibrated[name] = crossfit_calibrated(raw[name], y, folds)
         thresholds[name] = best_f1_threshold(y, raw[name])
 
-    models = {name: summarize(records, raw[name], calibrated[name], thresholds[name], n_boot, seed)
+    models = {name: summarize(records, raw[name], thresholds[name], n_boot, seed)
               for name in PREDICTORS}
-    return {
+    result = {
         "stage": "dev",
         "records": len(records),
-        "validation": {"scheme": "repository-grouped k-fold inside the development side",
+        "input_dev_pairs": len(dev_rows),
+        "purged_shared_task_pairs": purged,
+        "validation": {"scheme": "repository and task grouped k-fold inside purged development rows",
                        "folds": N_SPLITS, "seed": seed, "leakage_audit_passed": True},
         "boosting": {"grid": grid, "selected_index": selected, "selected": grid[selected]["config"]},
         "thresholds": thresholds,
         "models": models,
         "paired_ap_differences": paired_ap(records, raw, n_boot, seed),
-        "scores": _score_rows(dev_rows, records, raw, calibrated),
-        "_oof": raw,            # kept in memory for the test stage; stripped before writing
+        "scores": _score_rows(train_rows, records, raw),
+        "_oof": raw,                  # used to fit the sealed-run calibrators
         "_labels": y,
         "_folds": folds,
+        "_train_rows": train_rows,    # reused verbatim for the final refit
+        "_input_dev_pairs": len(dev_rows),
     }
+    coverage = file_footprint_coverage(train_rows)
+    if coverage is not None:
+        result["optional_file_footprints"] = coverage
+    return result
 
 
-def drop_shared_text(dev_rows, test_rows):
-    """Remove development pairs whose task text also appears in a sealed pair.
+def drop_shared_task_identity(dev_rows, test_rows):
+    """Purge dev pairs sharing a normalized task identity with the sealed side.
 
-    The split is by repository, so a generic title such as "Update README" can sit on
-    both sides. The sealed set stays as frozen; only the training pairs shrink. Only
-    task text is compared, never labels.
+    Only stripped task-text identities are read from test rows. Labels, repository
+    metadata and model features on the sealed side do not affect this filter.
     """
-    test_tasks = {t for r in _records(test_rows) for t in (r["task_a"], r["task_b"])}
-    keep = [row for row, rec in zip(dev_rows, _records(dev_rows))
-            if rec["task_a"] not in test_tasks and rec["task_b"] not in test_tasks]
+    test_tasks = {
+        task_id(text)
+        for row in test_rows
+        for text in (row["task_a"], row["task_b"])
+    }
+    keep = [
+        row for row in dev_rows
+        if task_id(row["task_a"]) not in test_tasks
+        and task_id(row["task_b"]) not in test_tasks
+    ]
     return keep, len(dev_rows) - len(keep)
 
 
-def analyse_test(dev_rows, test_rows, dev, n_boot=1000, seed=SEED):
-    """Refit on the development pairs and score the sealed pairs once."""
-    y_dev = dev["_labels"]
-    train_rows, dropped = drop_shared_text(dev_rows, test_rows)
+def analyse_test(test_rows, dev, n_boot=1000, seed=SEED):
+    """Refit on the exact purged dev rows and score the sealed pairs."""
+    train_rows = dev["_train_rows"]
     test_records = _records(test_rows)
     splits.assert_no_leakage(_records(train_rows), test_records)
     config = dev["boosting"]["selected"]
@@ -375,26 +443,39 @@ def analyse_test(dev_rows, test_rows, dev, n_boot=1000, seed=SEED):
     raw = {name: SCORERS[name](train_rows, test_rows, config) for name in PREDICTORS}
     calibrated = {"prevalence": list(raw["prevalence"])}
     for name in ("tfidf", "logistic", "boosting"):
-        calibrator = SigmoidCalibrator().fit(dev["_oof"][name], y_dev)
+        calibrator = SigmoidCalibrator().fit(dev["_oof"][name], dev["_labels"])
         calibrated[name] = calibrator.predict(raw[name])
 
     thresholds = dict(dev["thresholds"])
-    thresholds["prevalence"] = raw["prevalence"][0]  # the constant flags every pair by definition
-    models = {name: summarize(test_records, raw[name], calibrated[name],
-                              thresholds[name], n_boot, seed) for name in PREDICTORS}
+    thresholds["prevalence"] = raw["prevalence"][0]
+    models = {
+        name: summarize(test_records, raw[name], thresholds[name], n_boot, seed,
+                        calibrated[name])
+        for name in PREDICTORS
+    }
     return {
         "stage": "test",
         "records": len(test_records),
-        "fit": {"train_pairs": len(train_rows), "dev_pairs": len(dev_rows),
-                "dropped_for_shared_task_text": dropped, "boosting": config,
-                "thresholds_from": "best F1 on development out-of-fold scores",
-                "calibration": "Platt scaling fitted on development out-of-fold scores"},
+        "fit": {
+            "train_pairs": len(train_rows),
+            "dev_pairs": dev["_input_dev_pairs"],
+            "dropped_for_shared_task_identities": dev["purged_shared_task_pairs"],
+            "boosting": config,
+            "thresholds_from": "best F1 on purged development out-of-fold scores",
+            "calibration": "Platt scaling fitted on purged development out-of-fold scores",
+        },
         "models": models,
         "paired_ap_differences": paired_ap(test_records, raw, n_boot, seed),
         "scores": _score_rows(test_rows, test_records, raw, calibrated),
-        "dev_models": {name: {k: dev["models"][name][k] for k in
-                              ("average_precision", "ap_interval", "roc_auc", "prevalence")}
-                       for name in PREDICTORS},
+        "dev_models": {
+            name: {key: dev["models"][name][key] for key in
+                   ("average_precision", "ap_interval", "roc_auc", "prevalence")}
+            for name in PREDICTORS
+        },
+        "optional_file_footprints": {
+            "development_fit": file_footprint_coverage(train_rows),
+            "sealed_score": file_footprint_coverage(test_rows),
+        },
     }
 
 
@@ -407,49 +488,71 @@ def _f(value, digits=3):
 
 def format_table(result):
     lines = [f"{'predictor':<11}{'AP':>7} {'95% interval':>16}{'AUC':>7}"
-             f"{'prec':>7}{'recall':>7}{'F1':>7}{'Brier':>7}{'ECE':>7}"]
+             f"{'prec':>7}{'recall':>7}{'F1':>7}{'Brier':>7}{'LogLoss':>9}{'ECE':>7}"]
     for name in PREDICTORS:
-        s = result["models"][name]
-        c, ci = s["confusion"], s["ap_interval"]
+        summary = result["models"][name]
+        confusion, interval = summary["confusion"], summary["ap_interval"]
         lines.append(
-            f"{name:<11}{_f(s['average_precision']):>7} "
-            f"{'[' + _f(ci['low']) + ', ' + _f(ci['high']) + ']':>16}{_f(s['roc_auc']):>7}"
-            f"{_f(c['precision']):>7}{_f(c['recall']):>7}{_f(c['f1']):>7}"
-            f"{_f(s['brier']):>7}{_f(s['ece']):>7}")
-    any_model = result["models"]["prevalence"]
-    lines.append(f"pairs {any_model['pairs']}, conflicts {any_model['conflicts']}, "
-                 f"prevalence {_f(any_model['prevalence'])} "
-                 f"(a constant score earns AP = prevalence; constant Brier "
-                 f"{_f(any_model['brier_constant'])})")
+            f"{name:<11}{_f(summary['average_precision']):>7} "
+            f"{'[' + _f(interval['low']) + ', ' + _f(interval['high']) + ']':>16}"
+            f"{_f(summary['roc_auc']):>7}"
+            f"{_f(confusion['precision']):>7}{_f(confusion['recall']):>7}"
+            f"{_f(confusion['f1']):>7}{_f(summary.get('brier')):>7}"
+            f"{_f(summary.get('log_loss')):>9}{_f(summary.get('ece')):>7}")
+    prevalence = result["models"]["prevalence"]
+    constant_brier = prevalence.get("brier_constant")
+    baseline_note = "a constant score earns AP = prevalence"
+    if constant_brier is not None:
+        baseline_note += f"; constant Brier {_f(constant_brier)}"
+    lines.append(f"pairs {prevalence['pairs']}, conflicts {prevalence['conflicts']}, "
+                 f"prevalence {_f(prevalence['prevalence'])} ({baseline_note})")
     return "\n".join(lines)
 
 
 def format_markdown(result, title):
     stage = result["stage"]
-    rows = ["| Predictor | AP (95% interval) | AP minus prevalence | ROC AUC | Precision | Recall "
-            "| F1 | Brier | ECE |", "|---|---|---|---|---|---|---|---|---|"]
+    rows = [
+        "| Predictor | AP (95% interval) | AP minus prevalence | ROC AUC | Precision | Recall "
+        "| F1 | Brier | Log loss | ECE |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+    ]
     prevalence = result["models"]["prevalence"]["prevalence"]
     for name in PREDICTORS:
-        s = result["models"][name]
-        c, ci = s["confusion"], s["ap_interval"]
+        summary = result["models"][name]
+        confusion, interval = summary["confusion"], summary["ap_interval"]
         rows.append(
-            f"| {name} | {_f(s['average_precision'])} ({_f(ci['low'])} to {_f(ci['high'])}) "
-            f"| {_f(s['average_precision'] - prevalence)} | {_f(s['roc_auc'])} "
-            f"| {_f(c['precision'])} | {_f(c['recall'])} | {_f(c['f1'])} "
-            f"| {_f(s['brier'])} | {_f(s['ece'])} |")
+            f"| {name} | {_f(summary['average_precision'])} "
+            f"({_f(interval['low'])} to {_f(interval['high'])}) "
+            f"| {_f(summary['average_precision'] - prevalence)} | {_f(summary['roc_auc'])} "
+            f"| {_f(confusion['precision'])} | {_f(confusion['recall'])} "
+            f"| {_f(confusion['f1'])} | {_f(summary.get('brier'))} "
+            f"| {_f(summary.get('log_loss'))} | {_f(summary.get('ece'))} |")
     diffs = ["| Difference in AP | Point | 95% interval |", "|---|---|---|"]
-    for key, d in result["paired_ap_differences"].items():
+    for key, difference in result["paired_ap_differences"].items():
         a, b = key.split("_minus_")
-        diffs.append(f"| {a} minus {b} | {_f(d['point'])} | {_f(d['low'])} to {_f(d['high'])} |")
-    constant = result["models"]["prevalence"]["brier_constant"]
+        diffs.append(
+            f"| {a} minus {b} | {_f(difference['point'])} "
+            f"| {_f(difference['low'])} to {_f(difference['high'])} |")
+    if stage == "dev":
+        calibration_note = (
+            "Development Brier, log loss and ECE are omitted because boosting settings "
+            "were selected on these folds. Development F1 thresholds are also selection "
+            "diagnostics, not holdout estimates.")
+    else:
+        calibration_note = (
+            "Brier, log loss and ECE use a Platt calibrator fitted on purged development "
+            "out-of-fold scores. The constant-score Brier is "
+            f"{_f(result['models']['prevalence'].get('brier_constant'))}.")
+    prevalence_note = ("the training-fold conflict rate" if stage == "dev"
+                       else "the full development conflict rate")
     return "\n".join([
         f"# {title}", "",
         f"Stage: {stage}. Pairs {result['records']}. Repository-clustered bootstrap intervals.", "",
         *rows, "",
-        f"Threshold: best F1 on development out-of-fold scores. Brier uses Platt-calibrated "
-        f"scores; the constant-score Brier is {_f(constant)}.", "",
+        "Supervised-model thresholds use best F1 on purged development out-of-fold scores. "
+        f"Prevalence uses {prevalence_note}. {calibration_note}", "",
         *diffs, "",
-        "Caveats:", *[f"- {c}" for c in result["caveats"]], ""])
+        "Caveats:", *[f"- {caveat}" for caveat in result["caveats"]], ""])
 
 
 def plot_calibration(result, path):
@@ -462,10 +565,15 @@ def plot_calibration(result, path):
         return False
     fig, ax = plt.subplots(figsize=(5, 5))
     ax.plot([0, 1], [0, 1], color="0.6", linestyle="--", label="perfect")
+    has_calibration = False
     for name in PREDICTORS:
-        rows = [r for r in result["models"][name]["reliability"] if r[2]]
+        rows = [r for r in result["models"][name].get("reliability", []) if r[2]]
+        has_calibration = has_calibration or bool(rows)
         if rows:
             ax.plot([r[3] for r in rows], [r[4] for r in rows], marker="o", label=name)
+    if not has_calibration:
+        plt.close(fig)
+        return False
     ax.set_xlabel("mean predicted probability")
     ax.set_ylabel("observed conflict rate")
     ax.set_title(f"Calibration, {result['stage']} stage")
@@ -538,7 +646,7 @@ def main(argv=None):
         rows, table_sha = load_rows(args.table, args.file_results)
         manifest = json.loads(args.sealed.read_text(encoding="utf-8"))
         out_dir = args.out_dir or PUBLIC_DIR
-    dev_rows, test_rows = sealed.split_rows(manifest, rows)
+    dev_rows, test_rows = sealed.verify_against_rows(manifest, rows)
     print(f"{'synthetic' if args.synthetic else 'natural cohort'}: "
           f"{len(dev_rows)} development pairs, {len(test_rows)} sealed pairs "
           f"(manifest {manifest['manifest_sha256'][:12]})")
@@ -546,49 +654,50 @@ def main(argv=None):
         print("Synthetic data: this checks the pipeline, not prediction quality.")
 
     opens_test = args.stage in ("test", "all")
-    ledger = [] if args.synthetic else sealed.read_ledger(args.ledger)
     if opens_test and not args.synthetic:
-        sealed.check_unopened(ledger, manifest["manifest_sha256"], args.allow_rerun)
+        reservation = sealed.reserve_test_run(
+            args.ledger, manifest["manifest_sha256"], args.allow_rerun,
+            manifest_path=args.sealed,
+            metadata={"table_sha256": table_sha, "test_pairs": len(test_rows)})
+    else:
+        from contextlib import nullcontext
+        reservation = nullcontext(None)
 
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        dev = analyse_dev(dev_rows, n_boot=args.n_boot)
-        test = analyse_test(dev_rows, test_rows, dev, n_boot=args.n_boot) if opens_test else None
+    with reservation as reserved:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            dev = analyse_dev(dev_rows, test_rows, n_boot=args.n_boot)
+            test = analyse_test(test_rows, dev, n_boot=args.n_boot) if opens_test else None
 
-    stamp = {
-        "protocol_version": PROTOCOL_VERSION,
-        "manifest_sha256": manifest["manifest_sha256"],
-        "table_sha256": table_sha,
-        "synthetic": args.synthetic,
-        "generated_at": datetime.now(timezone.utc).isoformat(),
-        "caveats": list(CAVEATS),
-    }
-    reports = []
-    if args.stage in ("dev", "all"):
-        dev.update(stamp)
-        _emit(dev, "dev", out_dir, reports)
-    if test is not None:
-        test.update(stamp)
-        _emit(test, "test", out_dir, reports)
-    result = test if test is not None else dev
-
-    if args.markdown:
-        args.markdown.parent.mkdir(parents=True, exist_ok=True)
-        args.markdown.write_text("\n".join(reports), encoding="utf-8")
-        print(f"wrote {args.markdown}")
-    if args.plot:
-        print(f"wrote {args.plot}" if plot_calibration(result, args.plot)
-              else "matplotlib is not installed; skipped the calibration plot")
-    if test is not None and not args.synthetic:
-        sealed.append_ledger(args.ledger, {
-            "run_at": test["generated_at"],
+        stamp = {
+            "protocol_version": PROTOCOL_VERSION,
             "manifest_sha256": manifest["manifest_sha256"],
-            "table_sha256": table_sha,
-            "allow_rerun": args.allow_rerun,
-            "test_pairs": len(test_rows),
-            "boosting": dev["boosting"]["selected"],
-            "results_sha256": _sha256_json(_public(test)),
-        })
+            "synthetic": args.synthetic,
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "caveats": list(CAVEATS),
+        }
+        reports = []
+        if args.stage in ("dev", "all"):
+            dev.update(stamp)
+            _emit(dev, "dev", out_dir, reports)
+        if test is not None:
+            test.update(stamp)
+            test["table_sha256"] = table_sha
+            _emit(test, "test", out_dir, reports)
+        result = test if test is not None else dev
+
+        if args.markdown:
+            args.markdown.parent.mkdir(parents=True, exist_ok=True)
+            args.markdown.write_text("\n".join(reports), encoding="utf-8")
+            print(f"wrote {args.markdown}")
+        if args.plot:
+            print(f"wrote {args.plot}" if plot_calibration(result, args.plot)
+                  else "calibration metrics are unavailable; skipped the calibration plot")
+        if reserved is not None:
+            reserved["results_sha256"] = _sha256_json(_public(test))
+            reserved["boosting"] = dev["boosting"]["selected"]
+
+    if reserved is not None:
         print(f"recorded the run in {args.ledger}")
     return result
 

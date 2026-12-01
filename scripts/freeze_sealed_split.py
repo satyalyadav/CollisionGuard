@@ -13,7 +13,6 @@ existing manifest, and refuses outright once the sealed test set has been scored
 import argparse
 import csv
 import hashlib
-import json
 import sys
 from pathlib import Path
 
@@ -66,23 +65,28 @@ def main(argv=None):
                         help="overwrite an existing manifest (only before the test set is scored)")
     args = parser.parse_args(argv)
 
-    if sealed.read_ledger(args.ledger):
-        raise SystemExit("the sealed test set has been scored; the split can no longer change")
-    if args.out.exists() and not args.force:
-        raise SystemExit(f"{args.out} already exists; the freeze is meant to happen once "
-                         "(use --force only before any tuning)")
-
-    rows = read_pairs(args.pairs)
     try:
-        source = str(args.pairs.relative_to(ROOT))
-    except ValueError:
-        source = str(args.pairs)
-    manifest = sealed.freeze(rows, fraction=args.test_fraction, source=source,
-                             source_sha256=sha256_file(args.pairs))
-    sealed.verify_against_rows(manifest, rows)
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    args.repos_out.write_text("\n".join(manifest["test_repositories"]) + "\n", encoding="utf-8")
+        with sealed.ledger_lock(args.ledger):
+            if sealed.read_ledger(args.ledger):
+                raise SystemExit(
+                    "a sealed test run has started or completed; the split can no longer change")
+            if args.out.exists() and not args.force:
+                raise SystemExit(f"{args.out} already exists; the freeze is meant to happen once "
+                                 "(use --force only before any test run starts)")
+
+            rows = read_pairs(args.pairs)
+            try:
+                source = str(args.pairs.relative_to(ROOT))
+            except ValueError:
+                source = str(args.pairs)
+            manifest = sealed.freeze(rows, fraction=args.test_fraction, source=source,
+                                     source_sha256=sha256_file(args.pairs))
+            sealed.verify_against_rows(manifest, rows)
+            sealed.write_json_atomic(args.out, manifest)
+            sealed.write_text_atomic(
+                args.repos_out, "\n".join(manifest["test_repositories"]) + "\n")
+    except sealed.SealedSplitError as exc:
+        raise SystemExit(str(exc)) from exc
     print("\n".join(summary_lines(manifest)))
     print(f"{len(manifest['test_repositories'])} sealed test repositories listed in {args.repos_out.name}")
     print(f"manifest sha256 {manifest['manifest_sha256']}")
