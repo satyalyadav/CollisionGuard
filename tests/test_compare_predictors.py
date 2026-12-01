@@ -39,16 +39,16 @@ class DevelopmentStageTests(unittest.TestCase):
             self.assertEqual(summary["pairs"], len(self.dev["_train_rows"]))
             self.assertTrue(0 <= summary["average_precision"] <= 1)
 
-    def test_dev_prevalence_uses_only_each_fold_training_rate(self):
+    def test_dev_prevalence_is_one_pooled_tied_score(self):
         records = cp._records(self.dev["_train_rows"])
-        expected = [None] * len(records)
         labels = [record["label"] for record in records]
-        for train, held_out in self.dev["_folds"]:
-            rate = sum(labels[index] for index in train) / len(train)
-            for index in held_out:
-                expected[index] = rate
         actual = [row["prevalence"] for row in self.dev["scores"]]
-        self.assertEqual(actual, expected)
+        observed = sum(labels) / len(labels)
+        self.assertEqual(set(labels), {0, 1})
+        self.assertEqual(len(set(actual)), 1)
+        self.assertAlmostEqual(actual[0], observed)
+        self.assertAlmostEqual(self.dev["models"]["prevalence"]["average_precision"], observed)
+        self.assertEqual(self.dev["models"]["prevalence"]["roc_auc"], 0.5)
         self.assertNotIn("brier", self.dev["models"]["prevalence"])
 
     def test_every_raw_score_is_out_of_fold_and_present(self):
@@ -286,9 +286,9 @@ class TestStageTests(unittest.TestCase):
         scores = {r["prevalence"] for r in self.test["scores"]}
         self.assertEqual(len(scores), 1)
         rate = scores.pop()
-        kept = self.test["fit"]["train_pairs"]
-        self.assertLessEqual(kept, len(self.dev_rows))
-        self.assertTrue(0 < rate < 1)
+        train_rows = self.dev["_train_rows"]
+        self.assertEqual(self.test["fit"]["train_pairs"], len(train_rows))
+        self.assertAlmostEqual(rate, sum(r["label"] for r in train_rows) / len(train_rows))
         self.assertAlmostEqual(self.test["models"]["prevalence"]["average_precision"],
                                self.test["models"]["prevalence"]["prevalence"])
 
