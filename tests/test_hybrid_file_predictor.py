@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from scripts.hybrid_file_predictor import PinnedIndex, extract_symbols
+from scripts.hybrid_file_predictor import MAX_BLOB, MAX_GIT_OUTPUT_BYTES, PinnedIndex, extract_symbols
 
 
 class HybridTest(unittest.TestCase):
@@ -95,6 +95,25 @@ class HybridTest(unittest.TestCase):
         self.assertEqual(index.paths, ['README.md', 'broken.py', 'unrelated.py'])
         self.assertEqual(index.symbols['unrelated.py'], ('Engine', 'Engine.accelerate'))
         self.assertNotIn('decoy.py', index.paths)
+
+    def test_oversized_announced_batch_fails_before_blob_collection(self):
+        blob_count = MAX_GIT_OUTPUT_BYTES // MAX_BLOB
+        oids = [f'{number:040x}' for number in range(blob_count)]
+        entries = {
+            f'{number}.py': {'type': 'blob', 'mode': '100644', 'oid': oid}
+            for number, oid in enumerate(oids)
+        }
+        size_output = ''.join(f'{oid} {MAX_BLOB}\n' for oid in oids).encode('ascii')
+
+        with mock.patch('scripts.hybrid_file_predictor._resolve_pin',
+                        return_value=(self.repo, 'a' * 40, b'', entries)), \
+             mock.patch('scripts.hybrid_file_predictor._git', return_value=size_output) as git:
+            with self.assertRaisesRegex(ValueError, 'pinned Git batch output estimate .* exceeds'):
+                PinnedIndex(self.repo, 'a' * 40)
+
+        self.assertEqual(git.call_count, 1)
+        self.assertEqual(git.call_args.args[1],
+                         ['cat-file', '--batch-check=%(objectname) %(objectsize)'])
 
 
 if __name__ == '__main__':

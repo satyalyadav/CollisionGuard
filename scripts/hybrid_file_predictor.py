@@ -100,8 +100,25 @@ class PinnedIndex:
         ids = sorted(set(python.values()))
         request = ''.join(oid + '\n' for oid in ids).encode('ascii')
         sizes = _git(root, ['cat-file', '--batch-check=%(objectname) %(objectsize)'], request).splitlines() if ids else []
-        eligible = {oid for line in sizes for oid, size in [line.decode('ascii').split()] if int(size) <= MAX_BLOB}
-        selected = sorted(eligible)
+        size_by_oid = {}
+        for line in sizes:
+            fields = line.decode('ascii').split()
+            if len(fields) != 2:
+                raise ValueError('unexpected Git batch size response')
+            oid, size_text = fields
+            size = int(size_text)
+            if size <= MAX_BLOB:
+                size_by_oid[oid] = size
+        selected = sorted(size_by_oid)
+        batch_output_bytes = sum(
+            len(f'{oid} blob {size}\n'.encode('ascii')) + size + 1
+            for oid, size in size_by_oid.items()
+        )
+        if batch_output_bytes > MAX_GIT_OUTPUT_BYTES:
+            raise ValueError(
+                f'pinned Git batch output estimate {batch_output_bytes} bytes '
+                f'exceeds the {MAX_GIT_OUTPUT_BYTES}-byte limit'
+            )
         raw = _git(root, ['cat-file', '--batch'], ''.join(x + '\n' for x in selected).encode('ascii')) if selected else b''
         blobs = {}
         pos = 0
