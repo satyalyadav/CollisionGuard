@@ -147,7 +147,7 @@ same pipeline but do not write to the real ledger.
 
 | Name | What it is |
 | --- | --- |
-| `prevalence` | constant score equal to the development conflict rate |
+| `prevalence` | tied development score equal to pooled observed development prevalence; sealed scoring uses the purged-development training rate |
 | `tfidf` | cosine similarity of the two task texts |
 | `logistic` | the six-feature logistic regression baseline |
 | `boosting` | gradient boosting over the product feature set, settings chosen from a fixed grid |
@@ -165,6 +165,69 @@ setting was selected on those same development folds, so sealed log loss,
 Brier and ECE evaluate the full procedure rather than a nested calibration
 estimate. The script reports those measures and reliability tables against the
 held-out sealed labels.
+
+For development ranking, every pair receives the same score, set to the pooled
+observed development conflict rate. This makes the no-skill baseline AP equal
+to development prevalence and ROC AUC equal to 0.5 when both classes appear.
+Sealed scoring keeps the training-rate baseline fitted on purged development
+rows.
+
+### Development-only comparison
+
+On 2026-12-01, the `dev` stage scored 517 pairs from 526 frozen development
+pairs. Six pairs with identical task titles were ineligible, and three more
+shared a task identity with the sealed side and were purged. The scored set had
+123 conflicts and 474 repository bootstrap clusters. The run used five grouped
+folds and 1,000 repository resamples. It did not score the sealed stage.
+
+| Predictor | AP (95% repository interval) | ROC AUC |
+| --- | ---: | ---: |
+| prevalence | 0.238 (0.203 to 0.276) | 0.500 |
+| tfidf | 0.282 (0.230 to 0.358) | 0.513 |
+| logistic | 0.259 (0.209 to 0.328) | 0.517 |
+| boosting | 0.372 (0.305 to 0.455) | 0.642 |
+
+The paired AP differences use the same 1,000 repository resamples.
+
+| AP difference | Point | 95% interval |
+| --- | ---: | ---: |
+| tfidf minus prevalence | 0.044 | 0.007 to 0.106 |
+| logistic minus prevalence | 0.021 | -0.013 to 0.080 |
+| boosting minus prevalence | 0.134 | 0.079 to 0.205 |
+| logistic minus tfidf | -0.022 | -0.063 to 0.015 |
+| boosting minus tfidf | 0.091 | 0.005 to 0.173 |
+| boosting minus logistic | 0.113 | 0.036 to 0.192 |
+
+### Issue-title sensitivity
+
+The earlier all-cohort timestamp screen reported 112 pairs and 17 conflicts
+before development exclusion. It establishes issue creation before the earlier
+PR, not before task dispatch. The local records link each selected issue through
+a PR body and record issue and PR creation times. They do not record task
+dispatch times, issue-title versions at dispatch, or stacked-pair and
+branch-lineage status. The timestamp rule therefore identifies a retrospective
+proxy. It does not establish that either title existed in its stored form before
+task dispatch. The pair table has no stacking field, so no known stacked pairs
+could be excluded.
+
+After restricting to development IDs, 91 pairs met the fixed screen: two
+distinct body-linked issue IDs, distinct nonempty stored issue titles, and both
+issue creation times before the earlier PR. The set has 14 conflicts, 77 clean
+pairs, 90 repositories, and 90 connected repository/task groups. A single
+lowercase word-unigram TF-IDF cosine candidate was scored with IDF fit on the
+combined training-fold titles. It used five grouped folds and 1,000 whole-group
+bootstrap resamples with seed 20261201. No tuning was done.
+
+| Measure | Value |
+| --- | ---: |
+| Candidate AP (95% group interval) | 0.154 (0.087 to 0.273) |
+| Constant-score AP | 0.154 |
+| Candidate minus constant AP (95% paired group interval) | 0.0003 (-0.0098 to 0.0923) |
+
+The paired interval includes zero. This sensitivity run does not show an AP
+gain, and its timing evidence does not support a pre-dispatch claim.
+The script writes aggregate counts and metrics only. It does not write issue
+titles, pair IDs, repositories, labels by pair, or per-pair scores.
 
 Other reported measures include average precision with repository-clustered
 bootstrap intervals, ROC AUC, thresholded precision/recall/F1, and six paired
