@@ -5,11 +5,13 @@ import json
 import base64
 import contextlib
 import io
+import shutil
 import stat
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from scripts import forecast_prospective_plan_overlap as forecast
 
@@ -40,6 +42,10 @@ class PlanOverlapForecastTest(unittest.TestCase):
         self.out = self.private / "sealed.json"
 
     def tearDown(self):
+        for path in self.root.rglob("*"):
+            if path.is_dir() and not path.is_symlink():
+                path.chmod(0o700)
+        self.root.chmod(0o700)
         self.tmp.cleanup()
 
     def git(self, *args: str) -> str:
@@ -72,6 +78,9 @@ class PlanOverlapForecastTest(unittest.TestCase):
         values = {
             "repo": self.repo,
             "base_commit": self.base,
+            "snapshot_root": None,
+            "tree_manifest": None,
+            "base_provenance": None,
             "pair_id": "pluggy-fixture-pair",
             "task_a_id": "task-a",
             "task_b_id": "task-b",
@@ -86,6 +95,60 @@ class PlanOverlapForecastTest(unittest.TestCase):
         }
         values.update(overrides)
         return forecast.argparse.Namespace(**values)
+
+    def snapshot_inputs(self, name="snapshot"):
+        snapshot = self.private / name
+        snapshot.mkdir(mode=0o700)
+        shutil.copytree(self.repo / "src", snapshot / "src", copy_function=shutil.copy2)
+        shutil.copy2(self.repo / "README.md", snapshot / "README.md")
+        listing = subprocess.run(
+            ["git", "-C", str(self.repo), "ls-tree", "-r", "-t", "-z", "--full-tree", self.base],
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        ).stdout
+        tree_entries = []
+        for record in listing.split(b"\0"):
+            if not record:
+                continue
+            metadata, path_bytes = record.split(b"\t", 1)
+            mode, kind, oid = metadata.decode("ascii").split(" ")
+            path = path_bytes.decode("utf-8")
+            tree_entries.append({"path": path, "mode": mode, "type": kind, "sha": oid, "url": f"fixture://{oid}"})
+        for entry in tree_entries:
+            target = snapshot / entry["path"]
+            if entry["type"] == "blob":
+                target.chmod(0o555 if entry["mode"] == "100755" else 0o444)
+        for entry in sorted((item for item in tree_entries if item["type"] == "tree"), key=lambda item: item["path"].count("/"), reverse=True):
+            (snapshot / entry["path"]).chmod(0o555)
+        snapshot.chmod(0o555)
+        tree_manifest = self.write_private(
+            f"{name}-tree.json",
+            forecast._canonical_json_bytes({"sha": self.tree, "url": f"fixture://{self.tree}", "tree": tree_entries, "truncated": False}),
+        )
+        base_provenance = self.write_private(
+            f"{name}-base-check.json",
+            forecast._canonical_json_bytes({
+                "commit": self.base,
+                "committed_at": "2026-01-01T00:00:00Z",
+                "expected_tree": self.tree,
+                "match": True,
+                "tree": self.tree,
+            }),
+        )
+        return snapshot, tree_manifest, base_provenance
+
+    def snapshot_args(self, snapshot_name="snapshot", **overrides):
+        snapshot, tree_manifest, base_provenance = self.snapshot_inputs(snapshot_name)
+        values = {
+            "repo": None,
+            "base_commit": None,
+            "snapshot_root": snapshot,
+            "tree_manifest": tree_manifest,
+            "base_provenance": base_provenance,
+        }
+        values.update(overrides)
+        return self.args(**values)
 
     def seal(self, **overrides):
         result, out = forecast._build_seal(self.args(**overrides))
@@ -222,6 +285,103 @@ class PlanOverlapForecastTest(unittest.TestCase):
         self.assertEqual(baseline["task_b_explicit_paths"], ["README.md"])
         self.assertEqual(baseline["common_explicit_path_count"], 0)
         self.assertEqual(baseline["risk_tier"], "NO_PREDICTED_OVERLAP")
+
+    def test_local_snapshot_transport_matches_git_scoring_and_records_provenance(self):
+        git_result, _ = forecast._build_seal(self.args())
+        snapshot_args = self.snapshot_args()
+        snapshot_result, _ = forecast._build_seal(snapshot_args)
+        self.assertFalse((snapshot_args.snapshot_root / ".git").exists())
+        self.assertEqual(snapshot_result["pin"]["base_commit"], self.base)
+        self.assertEqual(snapshot_result["pin"]["base_tree"], self.tree)
+        self.assertEqual(snapshot_result["pin"]["source_transport"], "verified_local_snapshot")
+        self.assertFalse(snapshot_result["pin"]["commit_object_verified"])
+        self.assertTrue(snapshot_result["source"]["tree_identity_verified_from_snapshot_bytes"])
+        self.assertEqual(snapshot_result["scoring"], git_result["scoring"])
+        self.assertEqual(snapshot_result["tasks"]["a"]["predictions"], git_result["tasks"]["a"]["predictions"])
+        self.assertEqual(snapshot_result["tasks"]["b"]["predictions"], git_result["tasks"]["b"]["predictions"])
+        self.assertEqual(snapshot_result["baseline_comparison_inputs"]["task_a_explicit_paths"], git_result["baseline_comparison_inputs"]["task_a_explicit_paths"])
+        self.assertEqual(snapshot_result["baseline_comparison_inputs"]["task_b_explicit_paths"], git_result["baseline_comparison_inputs"]["task_b_explicit_paths"])
+        self.assertEqual(snapshot_result["baseline_comparison_inputs"]["path_inventory_sha256"], git_result["baseline_comparison_inputs"]["path_inventory_sha256"])
+        expected_bytes = sum(path.stat().st_size for path in (snapshot_args.snapshot_root / "README.md", snapshot_args.snapshot_root / "src" / "module.py"))
+        self.assertEqual(snapshot_result["source"]["snapshot_bytes"], expected_bytes)
+        self.assertEqual(snapshot_result["source"]["snapshot_file_count"], 2)
+        self.assertEqual(snapshot_result["source"]["snapshot_directory_count"], 1)
+        self.assertEqual(
+            snapshot_result["source"]["base_provenance_sha256"],
+            hashlib.sha256(snapshot_args.base_provenance.read_bytes()).hexdigest(),
+        )
+        output = self.private / "snapshot-sealed.json"
+        command = [
+            "combine",
+            "--snapshot-root", str(snapshot_args.snapshot_root),
+            "--tree-manifest", str(snapshot_args.tree_manifest),
+            "--base-provenance", str(snapshot_args.base_provenance),
+            "--pair-id", "pluggy-fixture-pair",
+            "--task-a-id", "task-a",
+            "--task-b-id", "task-b",
+            "--brief-a", str(self.brief_a),
+            "--brief-b", str(self.brief_b),
+            "--planner-a", str(self.planner_a),
+            "--planner-b", str(self.planner_b),
+            "--wall-time-a-seconds", "12.5",
+            "--wall-time-b-seconds", "9.25",
+            "--out", str(output),
+            "--confirm-solvers-not-started",
+        ]
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            exit_code = forecast.main(command)
+        self.assertEqual(exit_code, 0)
+        self.assertIn('"sealed": true', stdout.getvalue())
+        self.assertEqual(json.loads(output.read_text(encoding="utf-8"))["pin"]["source_transport"], "verified_local_snapshot")
+
+    def test_snapshot_rejects_changed_bytes_modes_ids_extras_and_symlinks(self):
+        for case in ("bytes", "mode", "tree_id", "commit_id", "extra", "symlink", "gitlink"):
+            with self.subTest(case=case):
+                args = self.snapshot_args(snapshot_name=f"snapshot-{case}")
+                if case == "bytes":
+                    file = args.snapshot_root / "README.md"
+                    file.chmod(0o644)
+                    file.write_bytes(b"altered\n")
+                    file.chmod(0o444)
+                elif case == "mode":
+                    (args.snapshot_root / "README.md").chmod(0o644)
+                elif case == "tree_id":
+                    manifest = json.loads(args.tree_manifest.read_text(encoding="utf-8"))
+                    manifest["sha"] = "f" * 40
+                    args.tree_manifest.write_bytes(forecast._canonical_json_bytes(manifest))
+                    args.tree_manifest.chmod(0o600)
+                elif case == "commit_id":
+                    provenance = json.loads(args.base_provenance.read_text(encoding="utf-8"))
+                    provenance["commit"] = "f" * 40
+                    args.base_provenance.write_bytes(forecast._canonical_json_bytes(provenance))
+                    args.base_provenance.chmod(0o600)
+                elif case == "extra":
+                    args.snapshot_root.chmod(0o755)
+                    (args.snapshot_root / "untracked.txt").write_text("extra\n", encoding="utf-8")
+                    args.snapshot_root.chmod(0o555)
+                elif case == "symlink":
+                    args.snapshot_root.chmod(0o755)
+                    (args.snapshot_root / "linked.txt").symlink_to("README.md")
+                    args.snapshot_root.chmod(0o555)
+                elif case == "gitlink":
+                    manifest = json.loads(args.tree_manifest.read_text(encoding="utf-8"))
+                    manifest["tree"].append({"path": "submodule", "mode": "160000", "type": "commit", "sha": "a" * 40, "url": "fixture://gitlink"})
+                    args.tree_manifest.write_bytes(forecast._canonical_json_bytes(manifest))
+                    args.tree_manifest.chmod(0o600)
+                with self.assertRaises(forecast.ForecastError):
+                    forecast._build_seal(args)
+
+    def test_source_options_are_mutually_exclusive(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                forecast.build_parser().parse_args(["combine", "--repo", str(self.repo), "--snapshot-root", str(self.private)])
+
+    def test_snapshot_byte_bound_is_enforced(self):
+        args = self.snapshot_args(snapshot_name="snapshot-bounded")
+        with mock.patch.object(forecast, "MAX_SNAPSHOT_TOTAL_BYTES", 1):
+            with self.assertRaisesRegex(forecast.ForecastError, "total byte limit"):
+                forecast._build_seal(args)
 
 
 if __name__ == "__main__":

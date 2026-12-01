@@ -18,7 +18,7 @@ import tempfile
 import unicodedata
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 
 SCHEMA = "collisionguard-plan-v1"
@@ -27,6 +27,12 @@ MAX_PLAN_BYTES = 64 * 1024
 MAX_BRIEF_BYTES = 1024 * 1024
 MAX_TREE_BYTES = 64 * 1024 * 1024
 MAX_SOURCE_BYTES = 2 * 1024 * 1024
+MAX_STAGING_METADATA_BYTES = 16 * 1024 * 1024
+MAX_SNAPSHOT_TOTAL_BYTES = 64 * 1024 * 1024
+MAX_SNAPSHOT_FILE_BYTES = 16 * 1024 * 1024
+MAX_SNAPSHOT_ENTRIES = 25_000
+SNAPSHOT_FILE_MODE_MAP = {0o444: "100644", 0o555: "100755"}
+SNAPSHOT_DIRECTORY_MODE = 0o555
 MAX_PATHS_PER_SIDE = 20
 MAX_SYMBOLS_PER_PATH = 12
 MAX_BASELINE_PATHS = 100
@@ -52,6 +58,10 @@ Task brief ends
 
 class ForecastError(Exception):
     """Invalid planning record, provenance, or private output destination."""
+
+
+class SourceTooLargeError(ForecastError):
+    """Source blob exceeded the bounded AST inspection size."""
 
 
 def _sha256(data: bytes) -> str:
@@ -197,6 +207,261 @@ def _resolve_pin(repo_arg: Path, base_commit: str) -> tuple[Path, str, bytes, di
     return repo_root, tree_id, raw_tree, entries
 
 
+def _strict_metadata_json(raw: bytes, label: str) -> dict[str, Any]:
+    try:
+        value = json.loads(raw.decode("utf-8", "strict"), object_pairs_hook=_duplicate_rejecting_object)
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ForecastError(f"{label} is not valid UTF-8 JSON") from exc
+    if type(value) is not dict:
+        raise ForecastError(f"{label} must be a JSON object")
+    return value
+
+
+def _git_sha1_object(kind: str, data: bytes) -> str:
+    header = f"{kind} {len(data)}\0".encode("ascii")
+    return hashlib.sha1(header + data).hexdigest()
+
+
+def _read_snapshot_file(path: Path, expected_mode: int) -> bytes:
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(path, flags)
+    except OSError as exc:
+        raise ForecastError("snapshot contains an unreadable file or symlink") from exc
+    try:
+        before = os.fstat(fd)
+        if not stat.S_ISREG(before.st_mode) or before.st_uid != os.getuid() or stat.S_IMODE(before.st_mode) != expected_mode:
+            raise ForecastError("snapshot file mode or owner differs from the staged regular-file metadata")
+        if before.st_size > MAX_SNAPSHOT_FILE_BYTES:
+            raise ForecastError("snapshot file exceeds the per-file byte limit")
+        with os.fdopen(fd, "rb", closefd=False) as stream:
+            data = stream.read(MAX_SNAPSHOT_FILE_BYTES + 1)
+        after = os.fstat(fd)
+        if len(data) != before.st_size or len(data) > MAX_SNAPSHOT_FILE_BYTES:
+            raise ForecastError("snapshot file changed or exceeded its byte limit while being read")
+        if (before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (
+            after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns
+        ):
+            raise ForecastError("snapshot file changed while being read")
+        return data
+    finally:
+        os.close(fd)
+
+
+def _resolve_snapshot(
+    snapshot_arg: Path,
+    tree_manifest_path: Path,
+    base_provenance_path: Path,
+) -> tuple[str, str, dict[str, dict[str, str]], dict[str, bytes], dict[str, Any]]:
+    try:
+        root_stat = snapshot_arg.lstat()
+        snapshot_root = snapshot_arg.resolve(strict=True)
+    except OSError as exc:
+        raise ForecastError("local snapshot root is unavailable") from exc
+    if (
+        stat.S_ISLNK(root_stat.st_mode)
+        or not stat.S_ISDIR(root_stat.st_mode)
+        or root_stat.st_uid != os.getuid()
+        or stat.S_IMODE(root_stat.st_mode) != SNAPSHOT_DIRECTORY_MODE
+    ):
+        raise ForecastError("snapshot root must be a current-user-owned read-only 0555 directory")
+    _require_private_directory(snapshot_root.parent, "snapshot parent")
+    _require_external_path(tree_manifest_path, snapshot_root, "tree manifest")
+    _require_external_path(base_provenance_path, snapshot_root, "base provenance")
+    manifest_raw = _read_private_input(tree_manifest_path, "snapshot tree manifest", MAX_STAGING_METADATA_BYTES)
+    provenance_raw = _read_private_input(base_provenance_path, "snapshot base provenance", MAX_PLAN_BYTES)
+    manifest = _strict_metadata_json(manifest_raw, "snapshot tree manifest")
+    provenance = _strict_metadata_json(provenance_raw, "snapshot base provenance")
+
+    base_commit = provenance.get("commit")
+    tree_id = manifest.get("sha")
+    if type(base_commit) is not str or not re.fullmatch(r"[0-9a-f]{40}", base_commit):
+        raise ForecastError("staging provenance must pin a full SHA-1 commit ID")
+    if type(tree_id) is not str or not re.fullmatch(r"[0-9a-f]{40}", tree_id):
+        raise ForecastError("staging tree manifest must pin a full SHA-1 tree ID")
+    if (
+        provenance.get("match") is not True
+        or provenance.get("tree") != tree_id
+        or provenance.get("expected_tree") != tree_id
+    ):
+        raise ForecastError("staging commit/tree provenance does not match the recursive tree manifest")
+    if manifest.get("truncated") is not False or type(manifest.get("tree")) is not list:
+        raise ForecastError("snapshot tree manifest must be complete and recursive")
+    if len(manifest["tree"]) > MAX_SNAPSHOT_ENTRIES:
+        raise ForecastError("snapshot manifest exceeds the entry limit")
+
+    staged: dict[str, dict[str, str]] = {}
+    for item in manifest["tree"]:
+        if type(item) is not dict or not {"path", "mode", "type", "sha"}.issubset(item):
+            raise ForecastError("snapshot tree entries must include path, mode, type, and sha")
+        path = item["path"]
+        mode = item["mode"]
+        kind = item["type"]
+        oid = item["sha"]
+        if _canonical_repo_path(path) is None or len(path.split("/")) > 128 or ".git" in path.split("/"):
+            raise ForecastError("snapshot manifest contains a noncanonical or over-deep path")
+        if path in staged:
+            raise ForecastError("snapshot manifest contains duplicate paths")
+        if type(oid) is not str or not re.fullmatch(r"[0-9a-f]{40}", oid):
+            raise ForecastError("snapshot manifest contains an invalid Git SHA-1 object ID")
+        if kind == "tree" and mode == "040000":
+            pass
+        elif kind == "blob" and mode in ("100644", "100755"):
+            pass
+        else:
+            raise ForecastError("snapshot manifest contains a symlink, gitlink, or unsupported mode")
+        staged[path] = {"mode": mode, "type": kind, "oid": oid}
+
+    for path, item in staged.items():
+        parents = path.split("/")[:-1]
+        for depth in range(1, len(parents) + 1):
+            parent = "/".join(parents[:depth])
+            parent_item = staged.get(parent)
+            if parent_item is None or parent_item["type"] != "tree":
+                raise ForecastError("snapshot manifest omits a parent directory")
+
+    actual: dict[str, dict[str, Any]] = {}
+    blobs: dict[str, bytes] = {}
+    total_bytes = 0
+
+    def scan(directory: Path, prefix: str = "") -> None:
+        nonlocal total_bytes
+        try:
+            before_directory = directory.lstat()
+        except OSError as exc:
+            raise ForecastError("cannot inspect snapshot directory metadata") from exc
+        if (
+            not stat.S_ISDIR(before_directory.st_mode)
+            or before_directory.st_uid != os.getuid()
+            or stat.S_IMODE(before_directory.st_mode) != SNAPSHOT_DIRECTORY_MODE
+        ):
+            raise ForecastError("snapshot directories must be current-user-owned read-only 0555 directories")
+        try:
+            with os.scandir(directory) as iterator:
+                children = sorted(iterator, key=lambda item: item.name)
+        except OSError as exc:
+            raise ForecastError("cannot enumerate the complete snapshot tree") from exc
+        for child in children:
+            path = f"{prefix}/{child.name}" if prefix else child.name
+            if _canonical_repo_path(path) is None or len(path.split("/")) > 128 or ".git" in path.split("/"):
+                raise ForecastError("snapshot contains a noncanonical path")
+            try:
+                info = child.stat(follow_symlinks=False)
+            except OSError as exc:
+                raise ForecastError("cannot inspect snapshot entry metadata") from exc
+            if stat.S_ISLNK(info.st_mode):
+                raise ForecastError("snapshot contains a symlink")
+            if len(actual) >= MAX_SNAPSHOT_ENTRIES:
+                raise ForecastError("snapshot exceeds the entry limit")
+            if stat.S_ISDIR(info.st_mode):
+                actual[path] = {"mode": "040000", "type": "tree", "oid": ""}
+                scan(Path(child.path), path)
+                continue
+            if not stat.S_ISREG(info.st_mode):
+                raise ForecastError("snapshot contains a non-regular filesystem entry")
+            local_mode = stat.S_IMODE(info.st_mode)
+            mode = SNAPSHOT_FILE_MODE_MAP.get(local_mode)
+            if mode is None:
+                raise ForecastError("snapshot regular files must have fixed read-only 0444 or 0555 modes")
+            data = _read_snapshot_file(Path(child.path), local_mode)
+            total_bytes += len(data)
+            if total_bytes > MAX_SNAPSHOT_TOTAL_BYTES:
+                raise ForecastError("snapshot exceeds the total byte limit")
+            oid = _git_sha1_object("blob", data)
+            actual[path] = {"mode": mode, "type": "blob", "oid": oid}
+            blobs[path] = data
+        try:
+            after_directory = directory.lstat()
+        except OSError as exc:
+            raise ForecastError("snapshot directory changed while being read") from exc
+        if (
+            before_directory.st_ino,
+            before_directory.st_size,
+            before_directory.st_mtime_ns,
+            before_directory.st_ctime_ns,
+        ) != (
+            after_directory.st_ino,
+            after_directory.st_size,
+            after_directory.st_mtime_ns,
+            after_directory.st_ctime_ns,
+        ):
+            raise ForecastError("snapshot directory changed while being read")
+
+    scan(snapshot_root)
+    if set(actual) != set(staged):
+        raise ForecastError("snapshot filesystem paths do not exactly match the complete staging manifest")
+    for path, item in staged.items():
+        found = actual[path]
+        if (found["mode"], found["type"]) != (item["mode"], item["type"]):
+            raise ForecastError("snapshot entry type or executable mode differs from the staging manifest")
+        if item["type"] == "blob" and found["oid"] != item["oid"]:
+            raise ForecastError("snapshot file bytes do not match the pinned Git blob object ID")
+
+    children_by_directory: dict[str, list[str]] = {"": []}
+    for path, item in staged.items():
+        parent = path.rpartition("/")[0]
+        children_by_directory.setdefault(parent, []).append(path)
+        if item["type"] == "tree":
+            children_by_directory.setdefault(path, [])
+
+    computed_directory_ids: dict[str, str] = {}
+
+    def compute_tree(directory: str) -> str:
+        records = []
+        for child_path in children_by_directory.get(directory, []):
+            item = staged[child_path]
+            name = child_path.rsplit("/", 1)[-1].encode("utf-8")
+            is_tree = item["type"] == "tree"
+            oid = compute_tree(child_path) if is_tree else item["oid"]
+            if is_tree and oid != item["oid"]:
+                raise ForecastError("snapshot subtree hash differs from the staging manifest")
+            tree_mode = "40000" if is_tree else item["mode"]
+            records.append((name + (b"/" if is_tree else b"\0"), name, tree_mode, oid))
+        body = b"".join(mode.encode("ascii") + b" " + name + b"\0" + bytes.fromhex(oid) for _, name, mode, oid in sorted(records))
+        oid = _git_sha1_object("tree", body)
+        if directory:
+            computed_directory_ids[directory] = oid
+        return oid
+
+    computed_tree = compute_tree("")
+    if computed_tree != tree_id:
+        raise ForecastError("snapshot bytes and modes do not produce the pinned Git tree ID")
+
+    entries = {
+        path: item
+        for path, item in staged.items()
+        if item["type"] == "blob"
+    }
+    inventory = [
+        {
+            "path": path,
+            "mode": staged[path]["mode"],
+            "type": staged[path]["type"],
+            "oid": computed_directory_ids[path] if staged[path]["type"] == "tree" else actual[path]["oid"],
+        }
+        for path in sorted(staged)
+    ]
+    comparison_listing = b"".join(
+        f"{item['mode']} {item['type']} {item['oid']}\t{path}".encode("utf-8") + b"\0"
+        for path, item in sorted(entries.items(), key=lambda pair: pair[0].encode("utf-8"))
+    )
+    metadata = {
+        "source_transport": "verified_local_snapshot",
+        "commit_object_verified": False,
+        "tree_identity_verified_from_snapshot_bytes": True,
+        "tree_manifest_sha256": _sha256(manifest_raw),
+        "tree_manifest_base64": base64.b64encode(manifest_raw).decode("ascii"),
+        "base_provenance_sha256": _sha256(provenance_raw),
+        "base_provenance_base64": base64.b64encode(provenance_raw).decode("ascii"),
+        "snapshot_inventory_sha256": _sha256(_canonical_json_bytes(inventory)),
+        "comparison_path_inventory_sha256": _sha256(comparison_listing),
+        "snapshot_file_count": sum(item["type"] == "blob" for item in staged.values()),
+        "snapshot_directory_count": sum(item["type"] == "tree" for item in staged.values()),
+        "snapshot_bytes": total_bytes,
+    }
+    return base_commit, tree_id, entries, blobs, metadata
+
+
 def _canonical_repo_path(value: Any) -> str | None:
     if type(value) is not str or not value or "\\" in value or "\0" in value:
         return None
@@ -285,7 +550,18 @@ def _python_defined_symbols(source: bytes) -> set[str]:
     return names
 
 
-def _enrich_predictions(plan: dict[str, Any], entries: dict[str, dict[str, str]], repo: Path) -> list[dict[str, Any]]:
+def _read_git_blob(repo: Path, entry: dict[str, str]) -> bytes:
+    size = int(_git(repo, ["cat-file", "-s", entry["oid"]], output_limit=128).decode("ascii").strip())
+    if size > MAX_SOURCE_BYTES:
+        raise SourceTooLargeError("source blob exceeds the symbol-check byte limit")
+    return _git(repo, ["cat-file", "blob", entry["oid"]], output_limit=MAX_SOURCE_BYTES)
+
+
+def _enrich_predictions(
+    plan: dict[str, Any],
+    entries: dict[str, dict[str, str]],
+    read_blob: Callable[[str, dict[str, str]], bytes],
+) -> list[dict[str, Any]]:
     enriched = []
     for prediction in plan["predictions"]:
         path = prediction["path"]
@@ -300,16 +576,13 @@ def _enrich_predictions(plan: dict[str, Any], entries: dict[str, dict[str, str]]
         symbol_status = "UNVERIFIED_NON_PYTHON"
         if can_parse_python:
             try:
-                size = int(_git(repo, ["cat-file", "-s", entry["oid"]], output_limit=128).decode("ascii").strip())
-                if size > MAX_SOURCE_BYTES:
-                    symbol_status = "UNVERIFIED_SOURCE_TOO_LARGE"
-                else:
-                    source = _git(repo, ["cat-file", "blob", entry["oid"]], output_limit=MAX_SOURCE_BYTES)
-                    try:
-                        definitions = _python_defined_symbols(source)
-                        symbol_status = "AST_CHECKED"
-                    except (SyntaxError, UnicodeDecodeError):
-                        symbol_status = "UNVERIFIED_PYTHON_PARSE"
+                source = read_blob(path, entry)
+                definitions = _python_defined_symbols(source)
+                symbol_status = "AST_CHECKED"
+            except SourceTooLargeError:
+                symbol_status = "UNVERIFIED_SOURCE_TOO_LARGE"
+            except (SyntaxError, UnicodeDecodeError):
+                symbol_status = "UNVERIFIED_PYTHON_PARSE"
             except (ForecastError, ValueError):
                 symbol_status = "UNVERIFIED_SOURCE_READ"
         elif entry["type"] != "blob" or entry["mode"] == "120000":
@@ -402,7 +675,43 @@ def _build_seal(args: argparse.Namespace) -> tuple[dict[str, Any], Path]:
         raise ForecastError("the operator must attest that neither solver has started")
     wall_a = _wall_time(args.wall_time_a_seconds, "task A wall time")
     wall_b = _wall_time(args.wall_time_b_seconds, "task B wall time")
-    repo_root, tree_id, raw_tree, entries = _resolve_pin(args.repo, args.base_commit)
+    snapshot_root: Path | None = None
+    snapshot_blobs: dict[str, bytes] = {}
+    if args.repo is not None:
+        if args.base_commit is None or args.tree_manifest is not None or args.base_provenance is not None:
+            raise ForecastError("Git checkout mode requires --base-commit and does not accept snapshot provenance")
+        repo_root, tree_id, raw_tree, entries = _resolve_pin(args.repo, args.base_commit)
+        base_commit = args.base_commit
+        source_root = repo_root
+        source_record: dict[str, Any] = {
+            "source_transport": "git_object_database",
+            "commit_object_verified": True,
+            "tree_identity_verified_from_git_objects": True,
+        }
+        path_inventory_sha256 = _sha256(raw_tree)
+
+        def read_blob(_path: str, entry: dict[str, str]) -> bytes:
+            return _read_git_blob(repo_root, entry)
+
+    else:
+        if args.base_commit is not None:
+            raise ForecastError("snapshot mode reads its pinned commit from --base-provenance; omit --base-commit")
+        if args.snapshot_root is None or args.tree_manifest is None or args.base_provenance is None:
+            raise ForecastError("snapshot mode requires --snapshot-root, --tree-manifest, and --base-provenance")
+        base_commit, tree_id, entries, snapshot_blobs, source_record = _resolve_snapshot(
+            args.snapshot_root, args.tree_manifest, args.base_provenance
+        )
+        snapshot_root = args.snapshot_root.resolve(strict=True)
+        source_root = snapshot_root
+        raw_tree = b""
+        path_inventory_sha256 = source_record["comparison_path_inventory_sha256"]
+
+        def read_blob(path: str, _entry: dict[str, str]) -> bytes:
+            data = snapshot_blobs[path]
+            if len(data) > MAX_SOURCE_BYTES:
+                raise SourceTooLargeError("source blob exceeds the symbol-check byte limit")
+            return data
+
     input_paths = {
         "planner A": args.planner_a,
         "planner B": args.planner_b,
@@ -410,9 +719,9 @@ def _build_seal(args: argparse.Namespace) -> tuple[dict[str, Any], Path]:
         "brief B": args.brief_b,
     }
     for label, path in input_paths.items():
-        _require_external_path(path, repo_root, label)
+        _require_external_path(path, source_root, label)
     output_path = args.out.resolve(strict=False)
-    _require_external_path(output_path, repo_root, "sealed result")
+    _require_external_path(output_path, source_root, "sealed result")
     planner_a_raw = _read_private_input(args.planner_a, "planner A output", MAX_PLAN_BYTES)
     planner_b_raw = _read_private_input(args.planner_b, "planner B output", MAX_PLAN_BYTES)
     brief_a_raw = _read_private_input(args.brief_a, "task A brief", MAX_BRIEF_BYTES)
@@ -422,10 +731,10 @@ def _build_seal(args: argparse.Namespace) -> tuple[dict[str, Any], Path]:
         brief_b = brief_b_raw.decode("utf-8", "strict")
     except UnicodeDecodeError as exc:
         raise ForecastError("task briefs must be UTF-8 text") from exc
-    plan_a = _parse_plan(planner_a_raw, task_id=task_a_id, base_commit=args.base_commit, base_tree=tree_id)
-    plan_b = _parse_plan(planner_b_raw, task_id=task_b_id, base_commit=args.base_commit, base_tree=tree_id)
-    predictions_a = _enrich_predictions(plan_a, entries, repo_root)
-    predictions_b = _enrich_predictions(plan_b, entries, repo_root)
+    plan_a = _parse_plan(planner_a_raw, task_id=task_a_id, base_commit=base_commit, base_tree=tree_id)
+    plan_b = _parse_plan(planner_b_raw, task_id=task_b_id, base_commit=base_commit, base_tree=tree_id)
+    predictions_a = _enrich_predictions(plan_a, entries, read_blob)
+    predictions_b = _enrich_predictions(plan_b, entries, read_blob)
     explicit_a = _explicit_path_mentions(entries, brief_a_raw)
     explicit_b = _explicit_path_mentions(entries, brief_b_raw)
     explicit_common = sorted(set(explicit_a) & set(explicit_b))
@@ -435,8 +744,8 @@ def _build_seal(args: argparse.Namespace) -> tuple[dict[str, Any], Path]:
         implementation_bytes = source_path.read_bytes()
     except OSError as exc:
         raise ForecastError("cannot hash the forecasting implementation") from exc
-    rendered_prompt_a = _render_prompt(task_a_id, args.base_commit, tree_id, brief_a)
-    rendered_prompt_b = _render_prompt(task_b_id, args.base_commit, tree_id, brief_b)
+    rendered_prompt_a = _render_prompt(task_a_id, base_commit, tree_id, brief_a)
+    rendered_prompt_b = _render_prompt(task_b_id, base_commit, tree_id, brief_b)
     now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     result = {
         "schema": SEAL_SCHEMA,
@@ -449,12 +758,16 @@ def _build_seal(args: argparse.Namespace) -> tuple[dict[str, Any], Path]:
             "meaning": "operator confirmed this seal was committed before solver instructions were sent",
         },
         "pin": {
-            "base_commit": args.base_commit,
-            "base_commit_id_sha256": _id_hash(args.base_commit),
+            "base_commit": base_commit,
+            "base_commit_id_sha256": _id_hash(base_commit),
             "base_tree": tree_id,
             "base_tree_id_sha256": _id_hash(tree_id),
-            "git_ls_tree_bytes_sha256": _sha256(raw_tree),
+            "source_transport": source_record["source_transport"],
+            "commit_object_verified": source_record["commit_object_verified"],
+            "git_ls_tree_bytes_sha256": _sha256(raw_tree) if args.repo is not None else None,
+            "snapshot_inventory_sha256": source_record.get("snapshot_inventory_sha256"),
         },
+        "source": source_record,
         "implementation": {
             "script_sha256": _sha256(implementation_bytes),
             "planner_prompt_template_sha256": _sha256(PLANNER_PROMPT_TEMPLATE.encode("utf-8")),
@@ -495,7 +808,7 @@ def _build_seal(args: argparse.Namespace) -> tuple[dict[str, Any], Path]:
         "baseline_comparison_inputs": {
             "method_id": "exact_repository_path_substring_overlap_v1",
             "rule": "A pinned-tree path is mentioned if its UTF-8 bytes occur anywhere in that task's exact UTF-8 brief bytes.",
-            "path_inventory_sha256": _sha256(raw_tree),
+            "path_inventory_sha256": path_inventory_sha256,
             "task_a_brief_sha256": _sha256(brief_a_raw),
             "task_b_brief_sha256": _sha256(brief_b_raw),
             "task_a_explicit_paths": explicit_a[:MAX_BASELINE_PATHS],
@@ -526,8 +839,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
     combine = subparsers.add_parser("combine", help="validate, score, and privately seal two recorded planner outputs")
-    combine.add_argument("--repo", type=Path, required=True, help="read-only local repository containing the pinned Git object")
-    combine.add_argument("--base-commit", required=True, help="full lowercase commit object ID pinned before planning")
+    source = combine.add_mutually_exclusive_group(required=True)
+    source.add_argument("--repo", type=Path, help="read-only Git checkout containing the pinned commit object")
+    source.add_argument("--snapshot-root", type=Path, help="read-only extracted snapshot directory without .git")
+    combine.add_argument("--base-commit", help="full lowercase commit object ID, required with --repo")
+    combine.add_argument("--tree-manifest", type=Path, help="complete recursive GitHub tree JSON, required with --snapshot-root")
+    combine.add_argument("--base-provenance", type=Path, help="private staging base-check JSON, required with --snapshot-root")
     combine.add_argument("--pair-id", required=True)
     combine.add_argument("--task-a-id", required=True)
     combine.add_argument("--task-b-id", required=True)
