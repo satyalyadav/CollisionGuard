@@ -71,7 +71,10 @@ def validate_fixture(fixture):
     """Validate frozen synthetic feature rows and separate qualified outcomes.
 
     A self-declared fixture/digest does not authenticate real data or establish
-    split authority. Unknown fields, including post-execution features, fail.
+    split authority. Outcomes include labels for validation rows, and this
+    function reads them to check coverage and status consistency. This
+    invented-fixture contract must not be reused for real data or real
+    validation labels. Unknown fields, including post-execution features, fail.
     """
     required = {'schema', 'authorization', 'metadata', 'records', 'outcomes'}
     if type(fixture) is not dict or set(fixture) not in (required, required | {'repositories', 'footprints'}):

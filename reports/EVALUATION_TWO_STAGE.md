@@ -12,6 +12,8 @@ The existing strict in-memory fixture may optionally include **both** `repositor
 
 All original fixture, split, provenance and outcome checks remain. Preparation binds the accepted feature rows; subsequent fit and inference reject changes. Absent or incomplete training footprints, insufficient disjoint training groups, lack of both footprint classes within any fold, or lack of both conflict classes result in an explicit unsupported error. Invalid structure or leakage fails the contract. Extra post-execution fields in feature rows are rejected. Validation conflict outcomes are checked for fixture consistency but are not passed to either model's fit; validation footprint labels are not accepted.
 
+The fixture contains a conflict label for every pair, including validation pairs. `validate_fixture` reads those validation labels to check the fixture's outcome coverage and status, even though `run_fixture` passes only training labels to model fitting. This synthetic-only schema must not be reused for real data or real validation labels. Real evaluation requires a separate runner that keeps validation outcomes outside the scoring process until predictions are frozen. The fixture declaration is self-attested and does not provide a real-data access boundary.
+
 The declarations, hashes, trees and split membership are still self-attested and cannot establish genuine pre-execution provenance or authorization. The allowlist cannot detect post-execution information hidden in a task description. This is not a secure real-data boundary.
 
 ## Stage 1: supervised footprint prediction
