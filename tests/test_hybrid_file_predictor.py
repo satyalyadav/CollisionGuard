@@ -1,7 +1,9 @@
+import os
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from scripts.hybrid_file_predictor import PinnedIndex, extract_symbols
 
@@ -73,6 +75,26 @@ class HybridTest(unittest.TestCase):
         index = PinnedIndex(self.repo, self.commit)
         self.assertIn('Engine.accelerate', index.symbols['unrelated.py'])
         self.assertNotIn('after_execution', index.symbols['unrelated.py'])
+
+    def test_ambient_git_paths_cannot_redirect_batch_queries(self):
+        decoy = Path(self.temp.name) / 'decoy'
+        decoy.mkdir()
+        subprocess.run(['git', '-C', str(decoy), 'init', '-q'], check=True)
+        (decoy / 'decoy.py').write_text('def unrelated_decoy(): pass\n')
+        subprocess.run(['git', '-C', str(decoy), 'add', '.'], check=True)
+        subprocess.run(['git', '-C', str(decoy), '-c', 'user.name=Test',
+                        '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'decoy'],
+                       check=True)
+
+        with mock.patch.dict(os.environ, {
+                'GIT_DIR': str(decoy / '.git'),
+                'GIT_WORK_TREE': str(decoy),
+        }):
+            index = PinnedIndex(self.repo, self.commit)
+
+        self.assertEqual(index.paths, ['README.md', 'broken.py', 'unrelated.py'])
+        self.assertEqual(index.symbols['unrelated.py'], ('Engine', 'Engine.accelerate'))
+        self.assertNotIn('decoy.py', index.paths)
 
 
 if __name__ == '__main__':

@@ -74,7 +74,7 @@ All relevant tests passed:
 
 | Command | Tests | Result |
 | --- | ---: | --- |
-| `.venv/bin/python -m unittest discover -s tests -p 'test_hybrid*.py' -v` | 8 | pass |
+| `.venv/bin/python -m unittest discover -s tests -p 'test_hybrid*.py' -v` | 10 | pass |
 | `.venv/bin/python -m unittest discover -s tests -p 'test_file_predictor*.py' -q` | 24 | pass |
 | `.venv/bin/python -m unittest discover -s tests -p 'test_forecast_prospective_plan_overlap.py' -q` | 9 | pass |
 | `.venv/bin/python -m unittest discover -s tests -p 'test_evaltools*.py' -q` | 28 | pass |

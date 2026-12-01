@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import tempfile
 import time
 
 try:
@@ -21,6 +22,8 @@ except ImportError:
     from forecast_prospective_plan_overlap import _resolve_pin
 
 MAX_BLOB = 2 * 1024 * 1024
+MAX_GIT_OUTPUT_BYTES = 64 * 1024 * 1024
+GIT_TIMEOUT_SECONDS = 20
 
 
 def extract_symbols(source: bytes) -> tuple[str, ...]:
@@ -53,10 +56,37 @@ def extract_symbols(source: bytes) -> tuple[str, ...]:
 
 
 def _git(repo, args, data=None):
-    env = dict(os.environ, GIT_NO_REPLACE_OBJECTS='1', GIT_NO_LAZY_FETCH='1')
-    return subprocess.run(['git', '-C', str(repo), *args], input=data, env=env,
-                          stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                          check=True).stdout
+    # Use the same isolated Git environment as the pinned-tree resolver. In
+    # particular, caller GIT_DIR/GIT_WORK_TREE values must not redirect later
+    # batch queries away from the repository that supplied the pinned tree.
+    env = {
+        'PATH': os.environ.get('PATH', '/usr/bin:/bin'),
+        'HOME': tempfile.gettempdir(),
+        'LC_ALL': 'C',
+        'GIT_CONFIG_NOSYSTEM': '1',
+        'GIT_CONFIG_GLOBAL': os.devnull,
+        'GIT_OPTIONAL_LOCKS': '0',
+        'GIT_TERMINAL_PROMPT': '0',
+        'GIT_NO_REPLACE_OBJECTS': '1',
+        'GIT_NO_LAZY_FETCH': '1',
+    }
+    kwargs = {
+        'stdout': subprocess.PIPE,
+        'stderr': subprocess.DEVNULL,
+        'env': env,
+        'timeout': GIT_TIMEOUT_SECONDS,
+        'check': True,
+    }
+    if data is None:
+        kwargs['stdin'] = subprocess.DEVNULL
+    else:
+        # subprocess.run uses a pipe for input, keeping cat-file batch requests
+        # intact while the rest of the Git environment remains isolated.
+        kwargs['input'] = data
+    output = subprocess.run(['git', '-C', str(repo), *args], **kwargs).stdout
+    if len(output) > MAX_GIT_OUTPUT_BYTES:
+        raise ValueError('pinned Git query exceeded the output limit')
+    return output
 
 
 class PinnedIndex:
