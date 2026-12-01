@@ -1,0 +1,113 @@
+{
+  "generated_at": "2026-11-30T21:10:44+00:00",
+  "limitations": [
+    "The pilot tests replay plumbing on a small mixed-overlap sample; it does not estimate a conflict rate.",
+    "Issue statements are not agent prompts, and the patches are pull-request patches.",
+    "A shared base commit does not prove the two tasks were dispatched concurrently.",
+    "The validation remainder is unlabeled and must not be used for tuning.",
+    "Path overlap strata are diagnostic and are not model inputs or labels."
+  ],
+  "limits": {
+    "max_archive_bytes": 134217728,
+    "max_decoded_bytes": 536870912,
+    "max_member_bytes": 67108864,
+    "max_repair_files": 32,
+    "max_repo_kb": 250000,
+    "max_tree_entries": 60000
+  },
+  "no_raw_text_or_patches": true,
+  "pool": {
+    "catalog_rows": 21336,
+    "disjoint_pairs": 243,
+    "excluded_pairs": 1,
+    "excluded_repositories": [
+      "skypilot-org/skypilot"
+    ],
+    "license_incomplete_pairs": 12,
+    "natural_cohort_repositories": 616,
+    "one_shared_path_pairs": 265,
+    "overlap_pairs": 756,
+    "pairs": 999,
+    "pairs_after_exclusion": 998,
+    "repositories": 321,
+    "repositories_after_exclusion": 320,
+    "same_base_groups": 799,
+    "tasks_in_pairs": 1691,
+    "two_plus_shared_path_pairs": 491
+  },
+  "replay": {
+    "attempted_pairs": 20,
+    "by_stratum": {
+      "disjoint": {
+        "clean": 9,
+        "pairs": 10,
+        "provenance_error": 1
+      },
+      "overlap": {
+        "clean": 10,
+        "pairs": 10
+      }
+    },
+    "git_version_required": "git version 2.43.0",
+    "labels": {
+      "clean": 19,
+      "conflict": 0
+    },
+    "repeat_identical_merges": 19,
+    "reproducibility": {
+      "exact_matches": 20,
+      "file_sha256": "67dc111b21c3cce69ce020346693a94ab96b9474eab15d95e28f6cff286715d9",
+      "matches_selection_sha256": true,
+      "pairs_compared": 20,
+      "runtime_seconds": 46.44
+    },
+    "retained_archive_files": 20,
+    "retained_patch_files": 38,
+    "runtime_seconds": 84.348,
+    "statuses": {
+      "complete": 19,
+      "provenance_error": 1
+    },
+    "storage_bytes": {
+      "archives": 8084783,
+      "patches": 143319
+    },
+    "tree_verified_pairs": 19
+  },
+  "schema": "swe-rebench-external-pairs-replay-summary-v1",
+  "selection": {
+    "frozen_at": "2026-11-30T21:02:15+00:00",
+    "labels_used_for_selection": false,
+    "pilot_repo_holdout_pairs": 0,
+    "pilot_repositories": 20,
+    "seed": "20261130",
+    "selected_pairs": 20,
+    "strata": {
+      "disjoint": 10,
+      "overlap": 10
+    },
+    "validation_labels_read": false,
+    "validation_pairs": 978,
+    "validation_repositories": 300
+  },
+  "selection_sha256": "4c325c6189a17098b49491ebdc0798ea9d803a251fd2c966c6549bbb81aec232",
+  "source": {
+    "dataset": "nebius/SWE-rebench",
+    "files": [
+      {
+        "bytes": 101556119,
+        "name": "test-00000-of-00002.parquet",
+        "pin_metadata_sha256_verified": true,
+        "sha256": "39d4791f12cf5ee2a2e56d47eeef559642a800534ff053e1ae3acab0a0c87067"
+      },
+      {
+        "bytes": 109723276,
+        "name": "test-00001-of-00002.parquet",
+        "pin_metadata_sha256_verified": true,
+        "sha256": "c50af8bffbfe70fc3a89b2e47825f299bc04c1058318fe2263b7e4857f8193d7"
+      }
+    ],
+    "revision": "89cdfbab4ab1bd8f5a658bb212d1b63624f4f881",
+    "tree_metadata_sha256": "81a9f316f5bd2273ce4374483c9225c8eaea7cbf7e342db298dad868f165056b"
+  }
+}
