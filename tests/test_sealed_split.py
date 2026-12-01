@@ -18,6 +18,15 @@ from evaltools import sealed
 import freeze_sealed_split as freezer
 
 
+def rehash_manifest(manifest):
+    manifest["dev_ids_sha256"] = sealed._digest(manifest["dev_ids"])
+    manifest["test_ids_sha256"] = sealed._digest(manifest["test_ids"])
+    manifest["dev_repositories_sha256"] = sealed._digest(manifest["dev_repositories"])
+    manifest["test_repositories_sha256"] = sealed._digest(manifest["test_repositories"])
+    manifest["manifest_sha256"] = sealed.manifest_digest(manifest)
+    return manifest
+
+
 def make_rows(n_repos=60, per_repo=(1, 2, 3)):
     rows = []
     for r in range(n_repos):
@@ -148,6 +157,86 @@ class FreezeTests(unittest.TestCase):
             sealed.freeze(self.rows + self.rows[:1])
         with self.assertRaises(sealed.SealedSplitError):
             sealed.freeze(self.rows[:1])  # one repo cannot fill both sides
+
+
+class ManifestStructureTests(unittest.TestCase):
+    def setUp(self):
+        self.rows = make_rows()
+        self.manifest = sealed.freeze(
+            self.rows, frozen_at="2026-11-30T00:00:00+00:00")
+
+    def test_frozen_manifest_passes_structural_checks(self):
+        sealed.verify_manifest(self.manifest)
+        dev, test = sealed.verify_against_rows(self.manifest, self.rows)
+        self.assertEqual(len(dev), self.manifest["counts"]["dev"]["pairs"])
+        self.assertEqual(len(test), self.manifest["counts"]["test"]["pairs"])
+
+    def test_split_rows_keeps_documented_partial_input_semantics(self):
+        partial_rows = self.rows[:-3]
+        dev, test = sealed.split_rows(self.manifest, partial_rows)
+        self.assertEqual(len(dev) + len(test), len(partial_rows))
+        with self.assertRaises(sealed.SealedSplitError):
+            sealed.verify_against_rows(self.manifest, partial_rows)
+
+    def test_full_verifier_rejects_absent_extra_declared_test_repository(self):
+        manifest = copy.deepcopy(self.manifest)
+        manifest["test_repositories"].append("absent/repository")
+        manifest["counts"]["test"]["repositories"] += 1
+        rehash_manifest(manifest)
+
+        # split_rows intentionally accepts partial repository coverage.
+        self.assertEqual(len(sealed.split_rows(manifest, self.rows)[1]),
+                         len(self.manifest["test_ids"]))
+        with self.assertRaisesRegex(sealed.SealedSplitError, "repository names"):
+            sealed.verify_against_rows(manifest, self.rows)
+
+    def test_rehashed_duplicate_pair_ids_are_rejected(self):
+        manifest = copy.deepcopy(self.manifest)
+        manifest["dev_ids"].append(manifest["dev_ids"][0])
+        manifest["counts"]["dev"]["pairs"] += 1
+        rehash_manifest(manifest)
+        with self.assertRaisesRegex(sealed.SealedSplitError, "dev_ids.*duplicate"):
+            sealed.verify_manifest(manifest)
+
+    def test_rehashed_normalized_duplicate_repository_names_are_rejected(self):
+        manifest = copy.deepcopy(self.manifest)
+        repository = manifest["test_repositories"][0]
+        manifest["test_repositories"].append("  " + repository.upper() + "  ")
+        manifest["counts"]["test"]["repositories"] += 1
+        rehash_manifest(manifest)
+        with self.assertRaisesRegex(
+                sealed.SealedSplitError, "test_repositories.*duplicate"):
+            sealed.verify_manifest(manifest)
+
+    def test_rehashed_malformed_or_inconsistent_counts_are_rejected(self):
+        mutations = (
+            lambda m: m.pop("counts"),
+            lambda m: m["counts"].pop("test"),
+            lambda m: m["counts"].__setitem__("dev", []),
+            lambda m: m["counts"]["dev"].pop("pairs"),
+            lambda m: m["counts"]["dev"].__setitem__(
+                "pairs", m["counts"]["dev"]["pairs"] - 1),
+            lambda m: m["counts"]["test"].__setitem__(
+                "repositories", m["counts"]["test"]["repositories"] + 1),
+            lambda m: m["counts"]["test"].__setitem__("conflicts", "1"),
+            lambda m: m["counts"]["test"].__setitem__("conflicts", True),
+            lambda m: m["counts"]["dev"].__setitem__("conflicts", -1),
+            lambda m: m["counts"]["test"].__setitem__(
+                "conflicts", m["counts"]["test"]["pairs"] + 1),
+        )
+        for mutate in mutations:
+            with self.subTest(mutate=mutate):
+                manifest = copy.deepcopy(self.manifest)
+                mutate(manifest)
+                rehash_manifest(manifest)
+                with self.assertRaises(sealed.SealedSplitError):
+                    sealed.verify_manifest(manifest)
+
+    def test_conflict_counts_are_bounded_but_not_recomputed_from_rows(self):
+        manifest = copy.deepcopy(self.manifest)
+        manifest["counts"]["test"]["conflicts"] = 0
+        rehash_manifest(manifest)
+        sealed.verify_manifest(manifest)
 
 
 class LedgerTests(unittest.TestCase):

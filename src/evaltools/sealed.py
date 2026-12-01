@@ -136,18 +136,63 @@ def verify_manifest(manifest):
             raise SealedSplitError('manifest is missing %r' % key)
     if manifest['protocol_version'] != PROTOCOL_VERSION:
         raise SealedSplitError('unknown protocol version %r' % manifest['protocol_version'])
+
+    def unique_strings(values, name, normalize=None):
+        if not isinstance(values, list):
+            raise SealedSplitError('%s must be a list' % name)
+        normalized = []
+        for value in values:
+            if not isinstance(value, str) or not value.strip():
+                raise SealedSplitError('%s must contain non-empty strings' % name)
+            normalized.append(normalize(value) if normalize else value)
+        if len(set(normalized)) != len(normalized):
+            raise SealedSplitError('%s contains duplicate values' % name)
+        return set(normalized)
+
+    dev_ids = unique_strings(manifest['dev_ids'], 'dev_ids')
+    test_ids = unique_strings(manifest['test_ids'], 'test_ids')
+    dev_repositories = unique_strings(
+        manifest['dev_repositories'], 'dev_repositories', repo_key)
+    test_repositories = unique_strings(
+        manifest['test_repositories'], 'test_repositories', repo_key)
+    if dev_ids & test_ids:
+        raise SealedSplitError('an id is on both sides of the split')
+    if dev_repositories & test_repositories:
+        raise SealedSplitError('a repository is on both sides of the split')
+
+    counts = manifest.get('counts')
+    if not isinstance(counts, dict):
+        raise SealedSplitError('manifest counts must be an object')
+    for side_name, pair_ids, repositories in (
+            ('dev', manifest['dev_ids'], manifest['dev_repositories']),
+            ('test', manifest['test_ids'], manifest['test_repositories'])):
+        record = counts.get(side_name)
+        if not isinstance(record, dict):
+            raise SealedSplitError('manifest counts.%s must be an object' % side_name)
+        for field in ('pairs', 'conflicts', 'repositories'):
+            value = record.get(field)
+            if type(value) is not int:
+                raise SealedSplitError(
+                    'manifest counts.%s.%s must be an integer' % (side_name, field))
+        if record['pairs'] != len(pair_ids):
+            raise SealedSplitError(
+                'manifest counts.%s.pairs does not match its id list' % side_name)
+        if record['repositories'] != len(repositories):
+            raise SealedSplitError(
+                'manifest counts.%s.repositories does not match its repository list'
+                % side_name)
+        if not 0 <= record['conflicts'] <= record['pairs']:
+            raise SealedSplitError(
+                'manifest counts.%s.conflicts must be between zero and pairs' % side_name)
+
     if _digest(manifest['dev_ids']) != manifest['dev_ids_sha256']:
         raise SealedSplitError('dev id list does not match its digest')
     if _digest(manifest['test_ids']) != manifest['test_ids_sha256']:
         raise SealedSplitError('test id list does not match its digest')
-    if set(manifest['dev_ids']) & set(manifest['test_ids']):
-        raise SealedSplitError('an id is on both sides of the split')
     if _digest(manifest['dev_repositories']) != manifest['dev_repositories_sha256']:
         raise SealedSplitError('development repository list does not match its digest')
     if _digest(manifest['test_repositories']) != manifest['test_repositories_sha256']:
         raise SealedSplitError('test repository list does not match its digest')
-    if set(manifest['dev_repositories']) & set(manifest['test_repositories']):
-        raise SealedSplitError('a repository is on both sides of the split')
     if manifest_digest(manifest) != manifest['manifest_sha256']:
         raise SealedSplitError('manifest digest does not match its contents')
 
@@ -180,8 +225,8 @@ def split_rows(manifest, rows):
     shared = dev_repos & test_repos
     if shared:
         raise SealedSplitError('repositories on both sides: %s' % sorted(shared)[:3])
-    if not test_repos <= set(manifest['test_repositories']) \
-            or not dev_repos <= set(manifest['dev_repositories']):
+    if not test_repos <= {repo_key(repo) for repo in manifest['test_repositories']} \
+            or not dev_repos <= {repo_key(repo) for repo in manifest['dev_repositories']}:
         raise SealedSplitError('a repository is not on the frozen repository list for its side')
     return dev, test
 
@@ -204,6 +249,22 @@ def verify_against_rows(manifest, rows):
             raise SealedSplitError(
                 "%s pair ids do not match the frozen manifest "
                 "(missing %s, extra %s)" %
+                (side_name, sorted(missing)[:3], sorted(extra)[:3]))
+    expected_repositories = {
+        'development': {repo_key(repo) for repo in manifest['dev_repositories']},
+        'test': {repo_key(repo) for repo in manifest['test_repositories']},
+    }
+    actual_repositories = {
+        'development': {repo_key(row['repo']) for row in dev},
+        'test': {repo_key(row['repo']) for row in test},
+    }
+    for side_name in ('development', 'test'):
+        missing = expected_repositories[side_name] - actual_repositories[side_name]
+        extra = actual_repositories[side_name] - expected_repositories[side_name]
+        if missing or extra:
+            raise SealedSplitError(
+                '%s repository names do not match the frozen manifest '
+                '(missing %s, extra %s)' %
                 (side_name, sorted(missing)[:3], sorted(extra)[:3]))
     return dev, test
 
