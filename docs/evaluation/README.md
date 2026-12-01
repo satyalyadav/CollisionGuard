@@ -3,6 +3,10 @@
 Code lives in `src/evaltools/`, tests in `tests/test_evaltools_*.py` and
 `tests/test_run_evaluation.py`. The tools use only the standard library.
 
+This page first covers the original twelve-pair demonstration tools, then the
+[sealed split and four-predictor comparison](#sealed-split-and-four-predictor-comparison)
+used for the natural cohort.
+
 Two runnable entry points:
 
 ```sh
@@ -58,3 +62,109 @@ produce those scores.
   cannot be run on them.
 - Undefined metrics (for example AP in a resample with no positives) are
   reported as nan or counted as skipped, never silently set to zero.
+
+## Sealed split and four-predictor comparison
+
+The natural cohort (673 pairs, 616 repositories) needs a test set that nobody
+tunes against. `src/evaltools/sealed.py` freezes one, and
+`scripts/compare_predictors.py` compares four predictors on it.
+
+### The split
+
+A repository goes to the sealed test set when a hash of its name falls below a
+fixed fraction (0.20). Every pair of a repository stays on one side, so train and
+test never share a repository. The rule needs no task text, so anyone can
+recompute it from the public pair list. The committed manifest
+`data/natural-cohort-2026-11/sealed-split.json` records the rule, the ids, their
+digests and the caveats. Verification fails if the manifest was edited, if a pair
+is missing or unknown, or if a repository sits on the wrong side.
+
+```sh
+python3 scripts/freeze_sealed_split.py     # once; refuses to overwrite, and refuses after the test set is scored
+```
+
+The manifest also holds the frozen repository lists (`dev_repositories`,
+`test_repositories`) with digests, and the 135 sealed test repositories are written
+one per line to `data/natural-cohort-2026-11/sealed-test-repositories.txt` so the
+list can be read and diffed without opening the JSON. Verification fails if a pair
+sits on a repository outside the list for its side.
+
+The older fixed 5-fold column in `hf/pairs.csv` is not this split. Fold 4 was
+inspected during development, so it does not count as an untouched test.
+
+What sealed means here: no tuning, feature choice or model selection on the test
+repositories from the freeze onward. It does not mean the pairs were never seen.
+They were used for earlier cross-validation and to build the v0.2 product model,
+and that artifact was trained on every pair, so its scores must not be reported on
+this split.
+
+### Reproduce the comparison with one command
+
+```sh
+python3 scripts/compare_predictors.py --stage all
+```
+
+This fits and selects everything on the development side, then scores the sealed
+test set once, and writes `comparison-dev.json`, `comparison-test.json`,
+`docs/evaluation/four-predictor-comparison.md` and a calibration plot. It needs the
+private task table under `data/private/` (the public files hold ids, scores and
+counts only). Scoring the sealed set a second time is refused unless you pass
+`--allow-rerun`. The two stages can also be run separately, as below.
+
+### The comparison
+
+Predictors, using only PR titles and repository metadata:
+
+| Name | What it is |
+| --- | --- |
+| `prevalence` | constant score equal to the development conflict rate |
+| `tfidf` | cosine similarity of the two task texts |
+| `logistic` | the six-feature logistic regression baseline |
+| `boosting` | gradient boosting over the product feature set, settings chosen from a fixed grid of three |
+
+Stage 1 never sees the sealed pairs. It runs repository-grouped 5-fold
+cross-validation inside the development side, audits every fold for shared
+repositories, tasks and pairs, picks the boosting settings, fixes each predictor's
+decision threshold (best F1 on out-of-fold scores) and fits a Platt calibration.
+
+```sh
+python3 scripts/compare_predictors.py --stage dev --markdown docs/evaluation/comparison-dev.md --plot docs/evaluation/figures/calibration-dev.png
+```
+
+Stage 2 refits on the development side and scores the sealed side once.
+Development pairs that share a task text with a sealed pair are dropped from
+training, because the split is by repository and generic titles repeat across
+repositories. The number dropped is written to the results. A ledger entry
+(`sealed-test-ledger.json`) records the run; scoring again needs `--allow-rerun`
+and keeps the earlier entry.
+
+```sh
+python3 scripts/compare_predictors.py --stage test --markdown docs/evaluation/comparison-test.md --plot docs/evaluation/figures/calibration-test.png
+```
+
+Add `--synthetic` to either stage to run the identical code on invented data.
+That shows the pipeline works and nothing else.
+
+### What is reported
+
+- Average precision next to prevalence, with repository-clustered bootstrap
+  intervals. A constant score earns exactly the prevalence.
+- ROC AUC.
+- Precision, recall and F1 at the threshold fixed on development data.
+- Brier score and expected calibration error on Platt-calibrated scores, with the
+  constant-score Brier alongside, plus reliability tables and an optional plot.
+  Ranking metrics use the raw scores so calibration cannot reorder them.
+- Paired differences in average precision for six predictor pairs. They are
+  exploratory and not corrected for multiple comparisons.
+
+The task text lives under `data/private/`, so the real run needs that file; the
+public results contain scores and counts only.
+
+### Limits
+
+- The sealed side is small. Check `counts.test` in the manifest: with few conflicts
+  the intervals are wide, and a single comparison will rarely separate predictors.
+- PR titles are written after coding starts, so this is a proxy for pre-start text.
+- Boosting settings are chosen on the same folds that report its development score,
+  so that score is slightly optimistic. The sealed score is not affected.
+- Labels merge final PR heads, and prevalence is not a population base rate.

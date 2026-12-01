@@ -1,0 +1,207 @@
+"""Tests for the sealed split rule, manifest and ledger."""
+
+import copy
+import csv
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from evaltools import sealed
+import freeze_sealed_split as freezer
+
+
+def make_rows(n_repos=60, per_repo=(1, 2, 3)):
+    rows = []
+    for r in range(n_repos):
+        for k in range(per_repo[r % len(per_repo)]):
+            rows.append({"instance_id": f"p-{r:03d}-{k}", "repo": f"Org/Repo{r:03d}",
+                         "label": (r + k) % 4 == 0})
+    return rows
+
+
+class RuleTests(unittest.TestCase):
+    def test_bucket_is_stable_and_case_insensitive(self):
+        self.assertEqual(sealed.bucket("Org/Repo"), sealed.bucket("org/repo "))
+        self.assertAlmostEqual(sealed.bucket("a/b"), sealed.bucket("a/b"))
+        self.assertTrue(0 <= sealed.bucket("a/b") < 1)
+
+    def test_known_value_does_not_drift(self):
+        # Pins the rule: changing the hash would silently move repositories across the split.
+        self.assertEqual(sealed.side("pallets/flask"), sealed.side("PALLETS/flask"))
+        self.assertAlmostEqual(sealed.bucket("pallets/flask"), 0.3243838532, places=9)
+
+    def test_test_fraction_is_roughly_respected(self):
+        repos = [f"o/r{i}" for i in range(2000)]
+        share = sum(sealed.side(r) == "test" for r in repos) / len(repos)
+        self.assertTrue(0.17 < share < 0.23, share)
+
+
+class FreezeTests(unittest.TestCase):
+    def setUp(self):
+        self.rows = make_rows()
+        self.manifest = sealed.freeze(self.rows, frozen_at="2026-11-30T00:00:00+00:00")
+
+    def test_repositories_never_straddle_the_split(self):
+        dev, test = sealed.split_rows(self.manifest, self.rows)
+        self.assertFalse({sealed.repo_key(r["repo"]) for r in dev}
+                         & {sealed.repo_key(r["repo"]) for r in test})
+        self.assertEqual(len(dev) + len(test), len(self.rows))
+        self.assertEqual(len(test), self.manifest["counts"]["test"]["pairs"])
+
+    def test_frozen_repository_lists_match_the_pairs(self):
+        dev, test = sealed.split_rows(self.manifest, self.rows)
+        self.assertEqual(self.manifest["test_repositories"],
+                         sorted({sealed.repo_key(r["repo"]) for r in test}))
+        self.assertEqual(self.manifest["dev_repositories"],
+                         sorted({sealed.repo_key(r["repo"]) for r in dev}))
+        self.assertEqual(len(self.manifest["test_repositories"]),
+                         self.manifest["counts"]["test"]["repositories"])
+        self.assertFalse(set(self.manifest["test_repositories"])
+                         & set(self.manifest["dev_repositories"]))
+
+    def test_repository_missing_from_the_frozen_list_is_rejected(self):
+        manifest = copy.deepcopy(self.manifest)
+        manifest["test_repositories"].pop()
+        manifest["test_repositories_sha256"] = sealed._digest(manifest["test_repositories"])
+        manifest["manifest_sha256"] = sealed.manifest_digest(manifest)
+        with self.assertRaises(sealed.SealedSplitError):
+            sealed.split_rows(manifest, self.rows)
+
+    def test_freezing_twice_gives_the_same_assignment(self):
+        again = sealed.freeze(self.rows, frozen_at="2026-11-30T00:00:00+00:00")
+        self.assertEqual(again, self.manifest)
+
+    def test_row_order_does_not_matter(self):
+        shuffled = list(reversed(self.rows))
+        again = sealed.freeze(shuffled, frozen_at="2026-11-30T00:00:00+00:00")
+        self.assertEqual(again["test_ids"], self.manifest["test_ids"])
+        self.assertEqual(again["manifest_sha256"], self.manifest["manifest_sha256"])
+
+    def test_label_changes_do_not_move_pairs(self):
+        flipped = [dict(r, label=not r["label"]) for r in self.rows]
+        again = sealed.freeze(flipped, frozen_at="2026-11-30T00:00:00+00:00")
+        self.assertEqual(again["test_ids"], self.manifest["test_ids"])
+
+    def test_edited_manifest_is_rejected(self):
+        for edit in (
+            lambda m: m["test_ids"].pop(),
+            lambda m: m["dev_ids"].append("extra"),
+            lambda m: m["test_repositories"].pop(),
+            lambda m: m["dev_repositories"].append("extra/repo"),
+            lambda m: m["test_repositories"].append(m["dev_repositories"][0]),
+            lambda m: m.__setitem__("test_fraction", 0.5),
+            lambda m: m.__setitem__("manifest_sha256", "0" * 64),
+        ):
+            broken = copy.deepcopy(self.manifest)
+            edit(broken)
+            with self.assertRaises(sealed.SealedSplitError):
+                sealed.verify_manifest(broken)
+
+    def test_unknown_pair_is_rejected(self):
+        rows = self.rows + [{"instance_id": "new-pair", "repo": "x/y", "label": 1}]
+        with self.assertRaises(sealed.SealedSplitError):
+            sealed.split_rows(self.manifest, rows)
+
+    def test_missing_pair_is_rejected_by_full_verification(self):
+        with self.assertRaises(sealed.SealedSplitError):
+            sealed.verify_against_rows(self.manifest, self.rows[:-3])
+
+    def test_pair_on_the_wrong_side_is_rejected(self):
+        moved = copy.deepcopy(self.rows)
+        test_ids = set(self.manifest["test_ids"])
+        index = next(i for i, r in enumerate(moved) if r["instance_id"] in test_ids)
+        dev_repo = next(r["repo"] for r in moved if r["instance_id"] not in test_ids)
+        moved[index]["repo"] = dev_repo
+        with self.assertRaises(sealed.SealedSplitError):
+            sealed.split_rows(self.manifest, moved)
+
+    def test_bad_inputs_fail(self):
+        with self.assertRaises(sealed.SealedSplitError):
+            sealed.freeze(self.rows, fraction=0)
+        with self.assertRaises(sealed.SealedSplitError):
+            sealed.freeze(self.rows + self.rows[:1])
+        with self.assertRaises(sealed.SealedSplitError):
+            sealed.freeze(self.rows[:1])  # one repo cannot fill both sides
+
+
+class LedgerTests(unittest.TestCase):
+    def test_second_look_needs_an_explicit_flag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "ledger.json"
+            self.assertEqual(sealed.read_ledger(path), [])
+            sealed.check_unopened([], "abc")
+            sealed.append_ledger(path, {"manifest_sha256": "abc", "run_at": "t1"})
+            ledger = sealed.read_ledger(path)
+            with self.assertRaises(sealed.SealedSplitError):
+                sealed.check_unopened(ledger, "abc")
+            self.assertEqual(len(sealed.check_unopened(ledger, "abc", allow_rerun=True)), 1)
+            sealed.check_unopened(ledger, "different-manifest")
+            sealed.append_ledger(path, {"manifest_sha256": "abc", "run_at": "t2"})
+            self.assertEqual(len(sealed.read_ledger(path)), 2)
+
+
+class FreezeScriptTests(unittest.TestCase):
+    def write_pairs(self, directory, rows):
+        path = Path(directory) / "pairs.csv"
+        with open(path, "w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=["pair_id", "repo", "label"])
+            writer.writeheader()
+            for row in rows:
+                writer.writerow({"pair_id": row["instance_id"], "repo": row["repo"],
+                                 "label": "conflict" if row["label"] else "clean"})
+        return path
+
+    def test_writes_once_and_refuses_to_overwrite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pairs = self.write_pairs(tmp, make_rows())
+            out, ledger = Path(tmp) / "sealed.json", Path(tmp) / "ledger.json"
+            repos = Path(tmp) / "repos.txt"
+            args = ["--pairs", str(pairs), "--out", str(out), "--ledger", str(ledger),
+                    "--repos-out", str(repos)]
+            freezer.main(args)
+            manifest = json.loads(out.read_text(encoding="utf-8"))
+            sealed.verify_manifest(manifest)
+            self.assertEqual(repos.read_text(encoding="utf-8").split(),
+                             manifest["test_repositories"])
+            self.assertEqual(manifest["source_sha256"], freezer.sha256_file(pairs))
+            with self.assertRaises(SystemExit):
+                freezer.main(args)
+            freezer.main(args + ["--force"])
+
+    def test_source_hash_ignores_windows_line_endings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            unix, windows = Path(tmp) / "unix.csv", Path(tmp) / "windows.csv"
+            unix.write_bytes(b"pair_id,repo,label\na,o/r,clean\n")
+            windows.write_bytes(b"pair_id,repo,label\r\na,o/r,clean\r\n")
+            self.assertEqual(freezer.sha256_file(unix), freezer.sha256_file(windows))
+
+    def test_refuses_after_the_test_set_was_scored(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pairs = self.write_pairs(tmp, make_rows())
+            out, ledger = Path(tmp) / "sealed.json", Path(tmp) / "ledger.json"
+            sealed.append_ledger(ledger, {"manifest_sha256": "x", "run_at": "t"})
+            with self.assertRaises(SystemExit):
+                freezer.main(["--pairs", str(pairs), "--out", str(out),
+                              "--ledger", str(ledger), "--force",
+                              "--repos-out", str(Path(tmp) / "repos.txt")])
+
+    def test_committed_manifest_matches_the_public_pair_list(self):
+        manifest_path = ROOT / "data/natural-cohort-2026-11/sealed-split.json"
+        if not manifest_path.is_file():
+            self.skipTest("manifest not frozen yet")
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        rows = freezer.read_pairs(freezer.PAIRS)
+        sealed.verify_against_rows(manifest, rows)
+        self.assertEqual(manifest["source_sha256"], freezer.sha256_file(freezer.PAIRS))
+        listed = freezer.REPOS_OUT.read_text(encoding="utf-8").split()
+        self.assertEqual(listed, manifest["test_repositories"])
+
+
+if __name__ == "__main__":
+    unittest.main()
