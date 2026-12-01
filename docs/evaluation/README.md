@@ -1,7 +1,12 @@
 # Evaluation tools
 
 Code lives in `src/evaltools/`, tests in `tests/test_evaltools_*.py` and
-`tests/test_run_evaluation.py`. The tools use only the standard library.
+`tests/test_run_evaluation.py`. The original twelve-pair tools use the standard
+library; the sealed comparison also uses scikit-learn.
+
+This page first covers the original twelve-pair demonstration tools, then the
+[sealed split and four-predictor comparison](#sealed-split-and-four-predictor-comparison)
+used for the natural cohort.
 
 Two runnable entry points:
 
@@ -58,3 +63,117 @@ produce those scores.
   cannot be run on them.
 - Undefined metrics (for example AP in a resample with no positives) are
   reported as nan or counted as skipped, never silently set to zero.
+
+## Sealed split and four-predictor comparison
+
+The natural cohort uses a frozen development and test split. `src/evaltools/sealed.py`
+checks its manifest, pair ids and repository assignments. The comparison script
+validates that both sides contain exactly the ids in that manifest.
+
+### The split
+
+A repository goes to the sealed test set when a hash of its name falls below a
+fixed fraction (0.20). Every pair of a repository stays on one side. The rule
+needs no task text, so anyone can recompute it from the public pair list. The
+committed manifest
+`data/natural-cohort-2026-11/sealed-split.json` records the rule, ids, digests and
+caveats. The frozen repository list is also written to
+`data/natural-cohort-2026-11/sealed-test-repositories.txt`.
+
+```sh
+python3 scripts/freeze_sealed_split.py
+```
+
+The freezer refuses to overwrite an existing manifest unless `--force` is used.
+The freezer and scorer use the same cross-process lock. Freezing fails while a
+scoring run is active and refuses after any scoring reservation has been written.
+
+The older fixed 5-fold column in `hf/pairs.csv` is not this split. Fold 4 was
+inspected during development, so it does not count as an untouched test.
+
+The sealed split protects against tuning from the freeze onward. It does not
+make the pairs unseen. They were used for earlier cross-validation and to build
+the v0.2 product model, which was trained on every pair. Do not report that
+artifact's scores on this split.
+
+### Reproduce the comparison
+
+```sh
+python3 scripts/compare_predictors.py --stage all
+```
+
+The loader parses one source table that contains both sides. Before excluding
+anything, the script checks every source pair id and repository against the
+complete frozen manifest. It then excludes a pair from scoring when both titles
+have the same `task_id` (the schema's SHA-256 of stripped task text). Those rows
+stay in full-manifest verification and are excluded from both development and
+sealed scoring without consulting labels. The report gives frozen, eligible,
+and identical-task exclusion counts for each side. The historical distinct-task
+benchmark excluded seven such pairs from 673.
+
+Development fitting also hashes task text from every frozen sealed row, including
+rows excluded from scoring, and removes any eligible development pair that
+shares either task identity. Cross-validation, boosting selection, threshold
+selection, and the final refit use the same purged development list. The report
+states the final development CV denominator after both eligibility exclusions
+and the cross-side task purge.
+
+Sealed labels and model features do not enter development fitting, development
+label counts, or development artifacts. The development stage uses sealed rows
+only for manifest checks and task identities. A real `test` or `all` run writes
+a durable `started` ledger entry before fitting, then holds the lock through
+scoring and output writes. A failed or interrupted run stays in the ledger and
+blocks another implicit run. `--allow-rerun` keeps earlier entries and fails
+while a scorer or freezer holds the lock. The freezer uses this same lock.
+
+The loader keeps every table pair instead of dropping rows that lack optional
+file-footprint results. If a footprint is absent, the tree-size feature uses
+`tree_files=0`, as `pair_features` defines. Side-specific development coverage
+counts cover eligible development rows used after the task-identity purge.
+Identical-task rows are excluded only after full manifest verification; the
+development report's eligibility summary contains counts only, with no pair ids
+or task text. Development output includes no sealed outcome metrics, IDs, or
+task text.
+
+```sh
+python3 scripts/compare_predictors.py --stage dev --markdown docs/evaluation/comparison-dev.md
+python3 scripts/compare_predictors.py --stage test --markdown docs/evaluation/comparison-test.md --plot docs/evaluation/figures/calibration-test.png
+```
+
+Add `--synthetic` to run either stage on invented data. Synthetic runs use the
+same pipeline but do not write to the real ledger.
+
+### The comparison
+
+| Name | What it is |
+| --- | --- |
+| `prevalence` | constant score equal to the development conflict rate |
+| `tfidf` | cosine similarity of the two task texts |
+| `logistic` | the six-feature logistic regression baseline |
+| `boosting` | gradient boosting over the product feature set, settings chosen from a fixed grid |
+
+Repository and task identities stay grouped within every development fold. The
+script audits each train/validation fold for shared repositories, tasks, task
+families and unordered task pairs. Shared identities are purged across the
+development and sealed sides before those folds are built.
+
+Development scores omit Brier, log loss and ECE. The boosting configuration and
+supervised F1 thresholds use the same out-of-fold scores as their development
+summaries, so those summaries are optimistic. For the sealed run, Platt
+calibrators fit only on purged development out-of-fold scores. The boosting
+setting was selected on those same development folds, so sealed log loss,
+Brier and ECE evaluate the full procedure rather than a nested calibration
+estimate. The script reports those measures and reliability tables against the
+held-out sealed labels.
+
+Other reported measures include average precision with repository-clustered
+bootstrap intervals, ROC AUC, thresholded precision/recall/F1, and six paired
+AP differences. The paired differences are exploratory and are not corrected for
+multiple comparisons.
+
+### Limits
+
+- The sealed side is small. With few conflicts, intervals are wide.
+- PR titles are written after coding starts, so they proxy pre-start task text.
+- Labels merge final PR heads. Prevalence is not a population base rate.
+- The cohort was used in earlier validation and product-model training.
