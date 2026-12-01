@@ -30,6 +30,8 @@ from typing import Any, Iterator
 
 
 PROTOCOL = "prospective-pairs-v1"
+PATCH_REPLAY_METHOD_VERSION = "patch-replay-v2"
+PATCH_HISTORY_BOUNDARY_POLICY = "verified-frozen-base-only"
 MAX_BRIEF_BYTES = 128 * 1024
 MAX_CHOICES_BYTES = 64 * 1024
 MAX_EVIDENCE_BYTES = 16 * 1024 * 1024
@@ -1008,6 +1010,45 @@ def _line_overlaps(
     return {"status": "complete", "reason": None, "overlaps": overlaps}
 
 
+def _direct_parent_evidence(repo: Path, commit: str, expected_parent: str, timeout: float) -> dict[str, Any]:
+    result = _run_git(repo, ["cat-file", "-p", f"{commit}^{{commit}}"], timeout=timeout, output_limit=64 * 1024)
+    header = result["stdout"].split(b"\n\n", 1)[0]
+    parents: list[str] = []
+    for line in header.splitlines():
+        if line.startswith(b"parent "):
+            try:
+                parent = line[7:].decode("ascii").lower()
+            except UnicodeDecodeError:
+                parent = "invalid"
+            parents.append(parent if re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", parent) else "invalid")
+    return {
+        "commit": commit,
+        "expected_parent": expected_parent,
+        "parents": parents,
+        "returncode": result["returncode"],
+        "timed_out": result["timed_out"],
+        "truncated": result["truncated"],
+        "verified": (
+            result["returncode"] == 0 and not result["timed_out"] and not result["truncated"]
+            and parents == [expected_parent]
+        ),
+    }
+
+
+def _write_history_boundary(repo: Path, base_commit: str) -> dict[str, Any]:
+    shallow_file = repo / ".git" / "shallow"
+    expected = (base_commit + "\n").encode("ascii")
+    if shallow_file.exists():
+        return {"installed": False, "shallow_commits": [], "shallow_file_sha256": None}
+    shallow_file.write_bytes(expected)
+    actual = shallow_file.read_bytes()
+    return {
+        "installed": actual == expected,
+        "shallow_commits": actual.decode("ascii", "replace").splitlines() if actual == expected else [],
+        "shallow_file_sha256": _sha256(actual),
+    }
+
+
 def _replay_once(
     root: Path,
     object_dirs: list[str],
@@ -1015,6 +1056,8 @@ def _replay_once(
     head_a: str,
     head_b: str,
     timeout: float,
+    *,
+    history_boundary_commit: str | None = None,
 ) -> dict[str, Any]:
     temp = Path(tempfile.mkdtemp(prefix="cg-prospective-merge-", dir=root))
     try:
@@ -1028,13 +1071,48 @@ def _replay_once(
         alternates = temp / ".git" / "objects" / "info" / "alternates"
         alternates.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         alternates.write_text("".join(os.path.realpath(item) + "\n" for item in sorted(set(object_dirs))), encoding="utf-8")
-        for commit in (head_a, head_b):
+        object_checks = [head_a, head_b]
+        if history_boundary_commit is not None:
+            object_checks.append(history_boundary_commit)
+        for commit in object_checks:
             check = _run_git(temp, ["cat-file", "-e", f"{commit}^{{commit}}"], timeout=timeout)
             if check["returncode"] != 0 or check["timed_out"]:
                 return {"status": "GIT_ERROR", "stage": "object-check", "returncode": check["returncode"], "stdout": check["stdout"].decode("utf-8", "replace"), "stderr": check["stderr"].decode("utf-8", "replace")}
+        boundary_evidence = None
+        if history_boundary_commit is not None:
+            parent_evidence = [
+                _direct_parent_evidence(temp, head, history_boundary_commit, timeout)
+                for head in (head_a, head_b)
+            ]
+            parents_verified = all(row["verified"] for row in parent_evidence)
+            boundary_file_evidence = (
+                _write_history_boundary(temp, history_boundary_commit)
+                if parents_verified else {"installed": False, "shallow_commits": [], "shallow_file_sha256": None}
+            )
+            boundary_evidence = {
+                "policy": PATCH_HISTORY_BOUNDARY_POLICY,
+                "base_commit": history_boundary_commit,
+                "shallow_commits": boundary_file_evidence["shallow_commits"],
+                "shallow_file_sha256": boundary_file_evidence["shallow_file_sha256"],
+                "head_parents": parent_evidence,
+                "verified": parents_verified and boundary_file_evidence["installed"],
+            }
+            if not boundary_evidence["verified"]:
+                return {
+                    "status": "GIT_ERROR",
+                    "stage": "history-boundary",
+                    "returncode": next((row["returncode"] for row in parent_evidence if not row["verified"]), 1),
+                    "stdout": "",
+                    "stderr": "",
+                    "conflict_paths": [],
+                    "text_conflict_regions": {},
+                    "merge_timed_out": any(row["timed_out"] for row in parent_evidence),
+                    "merge_output_truncated": any(row["truncated"] for row in parent_evidence),
+                    "history_boundary": boundary_evidence,
+                }
         checkout = _run_git(temp, ["checkout", "--quiet", "--detach", head_a], timeout=timeout)
         if checkout["returncode"] != 0 or checkout["timed_out"]:
-            return {"status": "GIT_ERROR", "stage": "checkout", "returncode": checkout["returncode"], "stdout": checkout["stdout"].decode("utf-8", "replace"), "stderr": checkout["stderr"].decode("utf-8", "replace")}
+            return {"status": "GIT_ERROR", "stage": "checkout", "returncode": checkout["returncode"], "stdout": checkout["stdout"].decode("utf-8", "replace"), "stderr": checkout["stderr"].decode("utf-8", "replace"), "history_boundary": boundary_evidence} if boundary_evidence is not None else {"status": "GIT_ERROR", "stage": "checkout", "returncode": checkout["returncode"], "stdout": checkout["stdout"].decode("utf-8", "replace"), "stderr": checkout["stderr"].decode("utf-8", "replace")}
         merge = _run_git(
             temp,
             ["-c", "core.hooksPath=/dev/null", "-c", "merge.conflictstyle=merge", "merge", "--no-commit", "--no-ff", "--no-edit", "--no-stat", "--strategy=ort", head_b],
@@ -1042,7 +1120,7 @@ def _replay_once(
         )
         unmerged = _run_git(temp, ["ls-files", "-u", "-z"], timeout=timeout)
         if unmerged["returncode"] != 0 or unmerged["timed_out"]:
-            return {"status": "GIT_ERROR", "stage": "inspect-index", "returncode": unmerged["returncode"], "stdout": unmerged["stdout"].decode("utf-8", "replace"), "stderr": unmerged["stderr"].decode("utf-8", "replace")}
+            return {"status": "GIT_ERROR", "stage": "inspect-index", "returncode": unmerged["returncode"], "stdout": unmerged["stdout"].decode("utf-8", "replace"), "stderr": unmerged["stderr"].decode("utf-8", "replace"), "history_boundary": boundary_evidence} if boundary_evidence is not None else {"status": "GIT_ERROR", "stage": "inspect-index", "returncode": unmerged["returncode"], "stdout": unmerged["stdout"].decode("utf-8", "replace"), "stderr": unmerged["stderr"].decode("utf-8", "replace")}
         paths = _conflict_paths(unmerged["stdout"])
         markers: dict[str, Any] = {}
         if paths:
@@ -1067,7 +1145,7 @@ def _replay_once(
                 status = "UNQUALIFIED"
         else:
             status = "GIT_ERROR"
-        return {
+        replay = {
             "status": status,
             "returncode": merge["returncode"],
             "stdout": merge["stdout"].decode("utf-8", "replace"),
@@ -1077,6 +1155,9 @@ def _replay_once(
             "merge_timed_out": merge["timed_out"],
             "merge_output_truncated": merge["truncated"],
         }
+        if boundary_evidence is not None:
+            replay["history_boundary"] = boundary_evidence
+        return replay
     finally:
         shutil.rmtree(temp, ignore_errors=True)
 
@@ -1392,6 +1473,10 @@ def _apply_patches_independently(
     if tree_check["stdout"].decode("ascii", "replace").strip().lower() != base_tree:
         shutil.rmtree(temp, ignore_errors=True)
         return None, [], [], ["temporary Git object store resolved a different frozen base tree"]
+    apply_boundary = _write_history_boundary(temp, base)
+    if not apply_boundary["installed"]:
+        shutil.rmtree(temp, ignore_errors=True)
+        return None, [], [], ["temporary Git object store could not mark only the verified frozen base as its history boundary"]
 
     freeze_time = _timestamp(freeze["recorded_at_utc"], "freeze record time")
     git_date = freeze_time.strftime("%Y-%m-%dT%H:%M:%S+0000")
@@ -1475,8 +1560,15 @@ def _apply_patches_independently(
             applications.append(application)
             continue
         commit = commit_result["stdout"].decode("ascii", "replace").strip().lower()
-        application["status"] = "APPLIED"
         application["commit"] = commit
+        parent_verification = _direct_parent_evidence(temp, commit, base, timeout_seconds)
+        application["parent_verification"] = parent_verification
+        if not parent_verification["verified"]:
+            errors.append("temporary patch commit is not a verified direct child of the frozen base")
+            application["status"] = "GIT_ERROR"
+            applications.append(application)
+            continue
+        application["status"] = "APPLIED"
         applications.append(application)
         heads.append(commit)
     return temp, applications, heads, errors
@@ -1511,7 +1603,11 @@ def replay_patch_pair(*, ledger: Path, pair_id: str, timeout_seconds: int = 60) 
             "slots_sha256": slots["slots_sha256"],
             "patch_capture_sha256": [row["patch_capture_sha256"] for row in patch_rows],
             "protocol": PROTOCOL,
-            "patch_replay": ["git apply --cached", "merge --strategy=ort"],
+            "patch_replay": {
+                "method_version": PATCH_REPLAY_METHOD_VERSION,
+                "history_boundary_policy": PATCH_HISTORY_BOUNDARY_POLICY,
+                "commands": ["git apply --cached", "merge --strategy=ort"],
+            },
         }))
 
         reasons: list[str] = []
@@ -1532,6 +1628,15 @@ def replay_patch_pair(*, ledger: Path, pair_id: str, timeout_seconds: int = 60) 
         line_labels: dict[str, Any] = {"status": "unavailable", "reason": "patch pair did not qualify", "overlaps": [], "line_overlap": None}
         applications: list[dict[str, Any]] = []
         merge_runs: list[dict[str, Any]] = []
+        merge_base_evidence: dict[str, Any] | None = None
+        history_boundary: dict[str, Any] = {
+            "policy": PATCH_HISTORY_BOUNDARY_POLICY,
+            "base_commit": repository["base_commit"],
+            "base_tree": repository["base_tree"],
+            "application_repository": {"installed": False, "shallow_commits": [], "shallow_file_sha256": None},
+            "synthetic_heads": [],
+            "isolated_merge_repositories": [],
+        }
         scratch: Path | None = None
         status = "UNQUALIFIED"
         label: str | None = None
@@ -1544,6 +1649,19 @@ def replay_patch_pair(*, ledger: Path, pair_id: str, timeout_seconds: int = 60) 
                     freeze, patch_rows, patch_bytes, timeout_seconds,
                 )
                 reasons.extend(git_errors)
+                history_boundary["application_repository"] = {
+                    "installed": scratch is not None,
+                    "shallow_commits": [repository["base_commit"]] if scratch is not None else [],
+                    "shallow_file_sha256": _sha256((repository["base_commit"] + "\n").encode("ascii")) if scratch is not None else None,
+                }
+                history_boundary["synthetic_heads"] = [
+                    {
+                        "commit": application.get("commit"),
+                        "parents": application.get("parent_verification", {}).get("parents", []),
+                        "verified": application.get("parent_verification", {}).get("verified", False),
+                    }
+                    for application in applications if application.get("commit")
+                ]
                 if git_errors:
                     status = "GIT_ERROR"
                 else:
@@ -1578,6 +1696,19 @@ def replay_patch_pair(*, ledger: Path, pair_id: str, timeout_seconds: int = 60) 
                             object_dirs = [os.fspath(scratch / ".git" / "objects"), repository["object_dir"]]
                             common = _run_git(scratch, ["merge-base", "--all", *head_ids], timeout=timeout_seconds)
                             bases = common["stdout"].decode("ascii", "replace").strip().splitlines()
+                            merge_base_evidence = {
+                                "command": "git merge-base --all",
+                                "base_commit": repository["base_commit"],
+                                "head_commits": head_ids,
+                                "bases": bases,
+                                "returncode": common["returncode"],
+                                "timed_out": common["timed_out"],
+                                "truncated": common["truncated"],
+                                "verified": (
+                                    common["returncode"] == 0 and not common["timed_out"]
+                                    and not common["truncated"] and bases == [repository["base_commit"]]
+                                ),
+                            }
                             if common["returncode"] != 0 or common["timed_out"] or common["truncated"]:
                                 status = "GIT_ERROR"
                                 reasons.append("Git could not verify the patch commits' common base")
@@ -1611,16 +1742,21 @@ def replay_patch_pair(*, ledger: Path, pair_id: str, timeout_seconds: int = 60) 
                                         raw_run = _replay_once(
                                             scratch, object_dirs, repository["object_format"],
                                             head_ids[0], head_ids[1], timeout_seconds,
+                                            history_boundary_commit=repository["base_commit"],
                                         )
+                                        run_boundary = raw_run.get("history_boundary")
+                                        if run_boundary is not None:
+                                            history_boundary["isolated_merge_repositories"].append(run_boundary)
                                         merge_runs.append({
                                             "status": raw_run["status"],
-                                            "returncode": raw_run["returncode"],
-                                            "stdout_sha256": _sha256(raw_run["stdout"].encode("utf-8", "replace")),
-                                            "stderr_sha256": _sha256(raw_run["stderr"].encode("utf-8", "replace")),
-                                            "conflict_paths": raw_run["conflict_paths"],
-                                            "text_conflict_regions": raw_run["text_conflict_regions"],
-                                            "merge_timed_out": raw_run["merge_timed_out"],
-                                            "merge_output_truncated": raw_run["merge_output_truncated"],
+                                            "returncode": raw_run.get("returncode"),
+                                            "stdout_sha256": _sha256(raw_run.get("stdout", "").encode("utf-8", "replace")),
+                                            "stderr_sha256": _sha256(raw_run.get("stderr", "").encode("utf-8", "replace")),
+                                            "conflict_paths": raw_run.get("conflict_paths", []),
+                                            "text_conflict_regions": raw_run.get("text_conflict_regions", {}),
+                                            "merge_timed_out": raw_run.get("merge_timed_out", False),
+                                            "merge_output_truncated": raw_run.get("merge_output_truncated", False),
+                                            "history_boundary": run_boundary,
                                         })
                                     repeated = len(merge_runs) == 2 and _same_replay(merge_runs[0], merge_runs[1])
                                     if not repeated:
@@ -1660,6 +1796,9 @@ def replay_patch_pair(*, ledger: Path, pair_id: str, timeout_seconds: int = 60) 
             "repeat_identical": repeated,
             "reasons": reasons,
             "base_evidence": seed_evidence,
+            "method_version": PATCH_REPLAY_METHOD_VERSION,
+            "history_boundary": history_boundary,
+            "merge_base_evidence": merge_base_evidence,
             "patch_capture_sha256": [row["patch_capture_sha256"] for row in patch_rows],
             "patch_applications": applications,
             "merge_runs": merge_runs,

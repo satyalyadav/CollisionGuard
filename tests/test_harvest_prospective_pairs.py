@@ -4,6 +4,7 @@ import datetime as dt
 import json
 import os
 import stat
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -62,10 +63,10 @@ class ProspectiveHarvestTest(unittest.TestCase):
         result = subprocess.run(["git", "-C", str(cwd), *args], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         return result.stdout
 
-    def freeze(self, pair_id="fixture-pair"):
+    def freeze(self, pair_id="fixture-pair", repo: Path | None = None):
         return harvest.freeze_pair(
             ledger=self.ledger,
-            repo=self.repo,
+            repo=self.repo if repo is None else repo,
             pair_id=pair_id,
             base_commit=self.base,
             planning_cutoff=self.cutoff,
@@ -76,6 +77,33 @@ class ProspectiveHarvestTest(unittest.TestCase):
             choices_file=self.choices,
             confirm_neither_started=True,
         )
+
+    def prepare_shallow_base(self) -> Path:
+        self.git(
+            self.repo, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+            "commit", "--allow-empty", "-m", "shallow boundary",
+        )
+        self.base = self.git(self.repo, "rev-parse", "HEAD")
+        parent = self.git(self.repo, "rev-parse", f"{self.base}^")
+        for worktree in (self.work_a, self.work_b):
+            self.git(worktree, "reset", "--hard", "-q", self.base)
+
+        shallow_repo = self.root / "shallow-repo"
+        subprocess.run(
+            ["git", "clone", "--quiet", "--depth=1", "--no-local", self.repo.resolve().as_uri(), str(shallow_repo)],
+            check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        )
+        self.assertEqual(self.git(shallow_repo, "rev-parse", "--is-shallow-repository"), "true")
+        shallow_path = Path(self.git(shallow_repo, "rev-parse", "--git-path", "shallow"))
+        if not shallow_path.is_absolute():
+            shallow_path = shallow_repo / shallow_path
+        self.assertEqual(shallow_path.read_text(encoding="ascii").splitlines(), [self.base])
+        missing_parent = subprocess.run(
+            ["git", "-C", str(shallow_repo), "cat-file", "-e", f"{parent}^{{commit}}"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        self.assertNotEqual(missing_parent.returncode, 0)
+        return shallow_repo
 
     def commit_output(self, worktree: Path, *, kind: str, side: str):
         if kind == "conflict":
@@ -103,8 +131,8 @@ class ProspectiveHarvestTest(unittest.TestCase):
         self.git(worktree, "clean", "-fdq")
         return patch
 
-    def capture_patch_pair(self, pair_id: str, patch_a: bytes | None, patch_b: bytes | None):
-        self.freeze(pair_id)
+    def capture_patch_pair(self, pair_id: str, patch_a: bytes | None, patch_b: bytes | None, repo: Path | None = None):
+        self.freeze(pair_id, repo=repo)
         output_a = self.private / f"{pair_id}-a.patch"
         output_b = self.private / f"{pair_id}-b.patch"
         harvest.prepare_patch_slots(
@@ -303,6 +331,95 @@ class ProspectiveHarvestTest(unittest.TestCase):
         )
         self.assertFalse(first["reused"])
         self.assertTrue(second["reused"])
+
+    def test_patch_replay_uses_verified_shallow_base_for_clean_and_conflict(self):
+        shallow_repo = self.prepare_shallow_base()
+
+        clean_a = self.make_patch(kind="clean", side="a")
+        clean_b = self.make_patch(kind="clean", side="b")
+        self.capture_patch_pair("patch-shallow-clean", clean_a, clean_b, repo=shallow_repo)
+        fixture_rows = self.ledger_rows()
+        freeze = next(row for row in fixture_rows if row.get("event") == "freeze" and row.get("pair_id") == "patch-shallow-clean")
+        slots = next(row for row in fixture_rows if row.get("event") == "patch_slots" and row.get("pair_id") == "patch-shallow-clean")
+        captures = {
+            row["task_id"]: row for row in fixture_rows
+            if row.get("event") == "patch" and row.get("pair_id") == "patch-shallow-clean"
+        }
+        old_input = harvest._sha256(harvest._canonical({
+            "freeze_sha256": freeze["freeze_sha256"],
+            "slots_sha256": slots["slots_sha256"],
+            "patch_capture_sha256": [captures[task["task_id"]]["patch_capture_sha256"] for task in freeze["tasks"]],
+            "protocol": harvest.PROTOCOL,
+            "patch_replay": ["git apply --cached", "merge --strategy=ort"],
+        }))
+        legacy_failure = {
+            "event": "patch_replay",
+            "pair_id": "patch-shallow-clean",
+            "input_sha256": old_input,
+            "status": "GIT_ERROR",
+            "label": None,
+            "outcome_sha256": "0" * 64,
+        }
+        legacy_row = {
+            **legacy_failure,
+            "row_sha256": harvest._sha256(harvest._canonical(legacy_failure)),
+        }
+        with self.ledger.open("ab") as stream:
+            stream.write(harvest._canonical(legacy_row) + b"\n")
+        clean_result = harvest.replay_patch_pair(
+            ledger=self.ledger, pair_id="patch-shallow-clean", timeout_seconds=20,
+        )
+        self.assertEqual(clean_result["label"], "CLEAN")
+        pair_replays = [row for row in self.ledger_rows() if row.get("pair_id") == "patch-shallow-clean" and row.get("event") == "patch_replay"]
+        self.assertEqual(pair_replays[0], legacy_row)
+        self.assertEqual(pair_replays[0]["status"], "GIT_ERROR")
+        clean_event = pair_replays[-1]
+        self.assertNotEqual(clean_event["input_sha256"], old_input)
+        self.assertNotIn("prior_outcomes_differ", clean_event)
+        self.assertEqual(clean_event["method_version"], "patch-replay-v2")
+        self.assertEqual(clean_event["history_boundary"]["base_commit"], self.base)
+        self.assertEqual(clean_event["history_boundary"]["policy"], "verified-frozen-base-only")
+        self.assertEqual(clean_event["history_boundary"]["application_repository"]["shallow_commits"], [self.base])
+        self.assertEqual(len(clean_event["history_boundary"]["synthetic_heads"]), 2)
+        self.assertTrue(all(
+            row["verified"] and row["parents"] == [self.base]
+            for row in clean_event["history_boundary"]["synthetic_heads"]
+        ))
+        self.assertEqual(len(clean_event["history_boundary"]["isolated_merge_repositories"]), 2)
+        self.assertTrue(all(
+            row["verified"] and row["shallow_commits"] == [self.base]
+            for row in clean_event["history_boundary"]["isolated_merge_repositories"]
+        ))
+        self.assertEqual(clean_event["merge_base_evidence"]["bases"], [self.base])
+        self.assertTrue(clean_event["merge_base_evidence"]["verified"])
+        self.assertEqual(clean_event["merge_base_evidence"]["returncode"], 0)
+        self.assertEqual([run["status"] for run in clean_event["merge_runs"]], ["CLEAN", "CLEAN"])
+        self.assertTrue(clean_event["repeat_identical"])
+        before_repeat = self.ledger.read_bytes()
+        self.assertTrue(harvest.replay_patch_pair(
+            ledger=self.ledger, pair_id="patch-shallow-clean", timeout_seconds=20,
+        )["reused"])
+        self.assertEqual(self.ledger.read_bytes(), before_repeat)
+
+        conflict_a = self.make_patch(kind="conflict", side="a")
+        conflict_b = self.make_patch(kind="conflict", side="b")
+        self.capture_patch_pair("patch-shallow-conflict", conflict_a, conflict_b, repo=shallow_repo)
+        conflict_result = harvest.replay_patch_pair(
+            ledger=self.ledger, pair_id="patch-shallow-conflict", timeout_seconds=20,
+        )
+        self.assertEqual(conflict_result["label"], "TEXT_CONFLICT")
+        conflict_event = [row for row in self.ledger_rows() if row.get("pair_id") == "patch-shallow-conflict" and row.get("event") == "patch_replay"][-1]
+        self.assertEqual(conflict_event["history_boundary"]["base_commit"], self.base)
+        self.assertEqual(conflict_event["history_boundary"]["application_repository"]["shallow_commits"], [self.base])
+        self.assertTrue(all(
+            row["verified"] and row["shallow_commits"] == [self.base]
+            for row in conflict_event["history_boundary"]["isolated_merge_repositories"]
+        ))
+        self.assertEqual(conflict_event["merge_base_evidence"]["bases"], [self.base])
+        self.assertTrue(conflict_event["merge_base_evidence"]["verified"])
+        self.assertEqual([run["status"] for run in conflict_event["merge_runs"]], ["TEXT_CONFLICT", "TEXT_CONFLICT"])
+        self.assertTrue(conflict_event["repeat_identical"])
+        self.assertEqual(conflict_event["merge_runs"][0]["conflict_paths"], ["src/module.py"])
 
     def test_patch_only_capture_replays_clean_merge_and_path_evidence(self):
         patch_a = self.make_patch(kind="clean", side="a")
