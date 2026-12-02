@@ -1,0 +1,1742 @@
+{
+  "base_protocol_sha256": "3c91f3f349bc670a0cac6eebab60ec00562275f115e9753105444746edc7ec8a",
+  "cohort_coverage": {
+    "development_pairs": 526,
+    "development_pairs_with_distinct_text": 144,
+    "development_pairs_with_ready_snapshot": 333,
+    "eligibility_attrition": {
+      "identical_task_text": 4,
+      "missing_issue_text": 239,
+      "no_ready_snapshot": 193
+    },
+    "eligible_main_pairs": 90,
+    "eligible_main_repositories": 90,
+    "main_pairs_per_development_pair": 0.17110266159695817,
+    "main_pairs_per_distinct_text_pair": 0.625,
+    "main_pairs_per_ready_snapshot_pair": 0.2702702702702703,
+    "semantic_feature_coverage": 1.0,
+    "strict_conflicts": 9,
+    "strict_main_pair_attrition": 30,
+    "strict_pair_coverage": 0.6666666666666666,
+    "strict_pairs": 60,
+    "strict_repositories": 60,
+    "strict_semantic_feature_coverage": 1.0
+  },
+  "efficiency": {
+    "archive_index_and_path_feature_seconds": 86.27058937700349,
+    "archive_index_seconds_total": 85.33243465103442,
+    "blas_threads": 1,
+    "cheap_target_checks": {
+      "blas_thread_count_one": true,
+      "fresh_index_pair_p95_at_most_15_seconds": true,
+      "process_count_one": true,
+      "warm_end_to_end_pair_p95_at_most_1_second": true
+    },
+    "cross_validation_seconds": 0.4134721879963763,
+    "inference_latency": {
+      "cold_includes_archive_hash_extract_index_and_full_pair_score": {
+        "max_seconds": 13.409586252993904,
+        "n": 20,
+        "p50_seconds": 0.6391556580056204,
+        "p95_seconds": 3.985350197003579
+      },
+      "note": "The ONNX session is initialized once and its load time is reported separately. Each fresh call constructs a new snapshot index and includes archive hash/extract/index work; the operating-system file cache may be warm because feature extraction preceded timing. Warm timing reuses only that indexed snapshot and recomputes path features, lexical cosine, semantic embeddings, scaling, and both dense predictions.",
+      "sample_pairs": 20,
+      "scope": "fixed_strict_60_subset",
+      "strict_pairs": 60,
+      "warm_end_to_end_on_indexed_archive": {
+        "max_seconds": 0.2414105570060201,
+        "n": 20,
+        "p50_seconds": 0.14159430200379575,
+        "p95_seconds": 0.20186751189612553
+      }
+    },
+    "input_verify_seconds": 0.10900772399327252,
+    "onnx_session_load_seconds": 0.1473931979999179,
+    "paired_metrics_and_bootstrap_seconds": 97.19751172998804,
+    "path_localization_seconds_total": 0.9306182389700552,
+    "peak_rss_kb": 410016,
+    "processes": 1,
+    "semantic_pair_feature_seconds": 9.041882891993737,
+    "semantic_pairs": 90,
+    "source_files_indexed_total": 143532,
+    "total_seconds": 230.40292662900174
+  },
+  "fold_protocol": {
+    "folds": [
+      {
+        "feature_and_fit_seconds": 0.09874628299439792,
+        "fold": 0,
+        "models": {
+          "dense_path_logistic": {
+            "ap_minus_prevalence": -0.018309407096171793,
+            "average_precision": 0.20391281512605042,
+            "conflicts": 4,
+            "flag_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 4,
+              "precision": 0.25,
+              "recall": 0.25
+            },
+            "pairs": 18,
+            "prevalence": 0.2222222222222222,
+            "roc_auc": 0.26785714285714285
+          },
+          "dense_semantic_path_logistic": {
+            "ap_minus_prevalence": -0.018309407096171793,
+            "average_precision": 0.20391281512605042,
+            "conflicts": 4,
+            "flag_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 4,
+              "precision": 0.25,
+              "recall": 0.25
+            },
+            "pairs": 18,
+            "prevalence": 0.2222222222222222,
+            "roc_auc": 0.26785714285714285
+          },
+          "fixed_blend": {
+            "ap_minus_prevalence": -0.0011724386724386582,
+            "average_precision": 0.22104978354978355,
+            "conflicts": 4,
+            "flag_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "pairs": 18,
+            "prevalence": 0.2222222222222222,
+            "roc_auc": 0.4107142857142857
+          },
+          "fold_prevalence": {
+            "ap_minus_prevalence": 0.0,
+            "average_precision": 0.2222222222222222,
+            "conflicts": 4,
+            "flag_20_percent": {
+              "expected_conflicts": 0.8888888888888888,
+              "pairs": 4,
+              "precision": 0.2222222222222222,
+              "recall": 0.2222222222222222
+            },
+            "pairs": 18,
+            "prevalence": 0.2222222222222222,
+            "roc_auc": 0.5
+          },
+          "lexical_tfidf_cosine": {
+            "ap_minus_prevalence": -0.018309407096171793,
+            "average_precision": 0.20391281512605042,
+            "conflicts": 4,
+            "flag_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 4,
+              "precision": 0.25,
+              "recall": 0.25
+            },
+            "pairs": 18,
+            "prevalence": 0.2222222222222222,
+            "roc_auc": 0.26785714285714285
+          },
+          "path_overlap": {
+            "ap_minus_prevalence": 0.10476190476190472,
+            "average_precision": 0.32698412698412693,
+            "conflicts": 4,
+            "flag_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 4,
+              "precision": 0.25,
+              "recall": 0.25
+            },
+            "pairs": 18,
+            "prevalence": 0.2222222222222222,
+            "roc_auc": 0.5625
+          }
+        },
+        "strict_models": {
+          "dense_path_logistic": {
+            "ap_minus_prevalence": 0.08589743589743587,
+            "average_precision": 0.31666666666666665,
+            "conflicts": 3,
+            "flag_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 3,
+              "precision": 0.3333333333333333,
+              "recall": 0.3333333333333333
+            },
+            "pairs": 13,
+            "prevalence": 0.23076923076923078,
+            "roc_auc": 0.39999999999999997
+          },
+          "dense_semantic_path_logistic": {
+            "ap_minus_prevalence": 0.08589743589743587,
+            "average_precision": 0.31666666666666665,
+            "conflicts": 3,
+            "flag_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 3,
+              "precision": 0.3333333333333333,
+              "recall": 0.3333333333333333
+            },
+            "pairs": 13,
+            "prevalence": 0.23076923076923078,
+            "roc_auc": 0.39999999999999997
+          },
+          "fixed_blend": {
+            "ap_minus_prevalence": 0.031135531135531136,
+            "average_precision": 0.2619047619047619,
+            "conflicts": 3,
+            "flag_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 3,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "pairs": 13,
+            "prevalence": 0.23076923076923078,
+            "roc_auc": 0.4666666666666667
+          },
+          "fold_prevalence": {
+            "ap_minus_prevalence": 0.0,
+            "average_precision": 0.23076923076923078,
+            "conflicts": 3,
+            "flag_20_percent": {
+              "expected_conflicts": 0.6923076923076923,
+              "pairs": 3,
+              "precision": 0.23076923076923075,
+              "recall": 0.23076923076923075
+            },
+            "pairs": 13,
+            "prevalence": 0.23076923076923078,
+            "roc_auc": 0.5
+          },
+          "lexical_tfidf_cosine": {
+            "ap_minus_prevalence": 0.03034188034188029,
+            "average_precision": 0.26111111111111107,
+            "conflicts": 3,
+            "flag_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 3,
+              "precision": 0.3333333333333333,
+              "recall": 0.3333333333333333
+            },
+            "pairs": 13,
+            "prevalence": 0.23076923076923078,
+            "roc_auc": 0.36666666666666664
+          },
+          "path_overlap": {
+            "ap_minus_prevalence": 0.024725274725274693,
+            "average_precision": 0.2554945054945055,
+            "conflicts": 3,
+            "flag_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 3,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "pairs": 13,
+            "prevalence": 0.23076923076923078,
+            "roc_auc": 0.44999999999999996
+          }
+        },
+        "strict_test_conflicts": 3,
+        "strict_test_pairs": 13,
+        "strict_test_prevalence": 0.23076923076923078,
+        "test_pairs": 18,
+        "test_prevalence": 0.2222222222222222,
+        "test_repositories": 18,
+        "train_pairs": 72,
+        "train_repositories": 72,
+        "training_prevalence": 0.1527777777777778
+      },
+      {
+        "feature_and_fit_seconds": 0.05847972798801493,
+        "fold": 1,
+        "models": {
+          "dense_path_logistic": {
+            "ap_minus_prevalence": 0.021367521367521375,
+            "average_precision": 0.07692307692307693,
+            "conflicts": 1,
+            "flag_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "pairs": 18,
+            "prevalence": 0.05555555555555555,
+            "roc_auc": 0.2941176470588235
+          },
+          "dense_semantic_path_logistic": {
+            "ap_minus_prevalence": 0.015873015873015872,
+            "average_precision": 0.07142857142857142,
+            "conflicts": 1,
+            "flag_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "pairs": 18,
+            "prevalence": 0.05555555555555555,
+            "roc_auc": 0.23529411764705888
+          },
+          "fixed_blend": {
+            "ap_minus_prevalence": 0.1111111111111111,
+            "average_precision": 0.16666666666666666,
+            "conflicts": 1,
+            "flag_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "pairs": 18,
+            "prevalence": 0.05555555555555555,
+            "roc_auc": 0.7058823529411764
+          },
+          "fold_prevalence": {
+            "ap_minus_prevalence": 0.0,
+            "average_precision": 0.05555555555555555,
+            "conflicts": 1,
+            "flag_20_percent": {
+              "expected_conflicts": 0.2222222222222222,
+              "pairs": 4,
+              "precision": 0.05555555555555555,
+              "recall": 0.2222222222222222
+            },
+            "pairs": 18,
+            "prevalence": 0.05555555555555555,
+            "roc_auc": 0.5
+          },
+          "lexical_tfidf_cosine": {
+            "ap_minus_prevalence": 0.14444444444444446,
+            "average_precision": 0.2,
+            "conflicts": 1,
+            "flag_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "pairs": 18,
+            "prevalence": 0.05555555555555555,
+            "roc_auc": 0.7647058823529411
+          },
+          "path_overlap": {
+            "ap_minus_prevalence": 0.1111111111111111,
+            "average_precision": 0.16666666666666666,
+            "conflicts": 1,
+            "flag_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "pairs": 18,
+            "prevalence": 0.05555555555555555,
+            "roc_auc": 0.7058823529411764
+          }
+        },
+        "strict_models": {
+          "dense_path_logistic": {
+            "ap_minus_prevalence": 0.042857142857142844,
+            "average_precision": 0.14285714285714285,
+            "conflicts": 1,
+            "flag_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 2,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "pairs": 10,
+            "prevalence": 0.1,
+            "roc_auc": 0.33333333333333337
+          },
+          "dense_semantic_path_logistic": {
+            "ap_minus_prevalence": 0.024999999999999994,
+            "average_precision": 0.125,
+            "conflicts": 1,
+            "flag_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 2,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "pairs": 10,
+            "prevalence": 0.1,
+            "roc_auc": 0.2222222222222222
+          },
+          "fixed_blend": {
+            "ap_minus_prevalence": 0.2333333333333333,
+            "average_precision": 0.3333333333333333,
+            "conflicts": 1,
+            "flag_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 2,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "pairs": 10,
+            "prevalence": 0.1,
+            "roc_auc": 0.7777777777777778
+          },
+          "fold_prevalence": {
+            "ap_minus_prevalence": 0.0,
+            "average_precision": 0.1,
+            "conflicts": 1,
+            "flag_20_percent": {
+              "expected_conflicts": 0.2,
+              "pairs": 2,
+              "precision": 0.1,
+              "recall": 0.2
+            },
+            "pairs": 10,
+            "prevalence": 0.1,
+            "roc_auc": 0.5
+          },
+          "lexical_tfidf_cosine": {
+            "ap_minus_prevalence": 0.15,
+            "average_precision": 0.25,
+            "conflicts": 1,
+            "flag_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 2,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "pairs": 10,
+            "prevalence": 0.1,
+            "roc_auc": 0.6666666666666667
+          },
+          "path_overlap": {
+            "ap_minus_prevalence": 0.2333333333333333,
+            "average_precision": 0.3333333333333333,
+            "conflicts": 1,
+            "flag_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 2,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "pairs": 10,
+            "prevalence": 0.1,
+            "roc_auc": 0.7777777777777778
+          }
+        },
+        "strict_test_conflicts": 1,
+        "strict_test_pairs": 10,
+        "strict_test_prevalence": 0.1,
+        "test_pairs": 18,
+        "test_prevalence": 0.05555555555555555,
+        "test_repositories": 18,
+        "train_pairs": 72,
+        "train_repositories": 72,
+        "training_prevalence": 0.19444444444444445
+      },
+      {
+        "feature_and_fit_seconds": 0.05275549300131388,
+        "fold": 2,
+        "models": {
+          "dense_path_logistic": {
+            "ap_minus_prevalence": 0.02023809523809525,
+            "average_precision": 0.24246031746031746,
+            "conflicts": 4,
+            "flag_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 4,
+              "precision": 0.25,
+              "recall": 0.25
+            },
+            "pairs": 18,
+            "prevalence": 0.2222222222222222,
+            "roc_auc": 0.37500000000000006
+          },
+          "dense_semantic_path_logistic": {
+            "ap_minus_prevalence": 0.013541666666666674,
+            "average_precision": 0.23576388888888888,
+            "conflicts": 4,
+            "flag_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 4,
+              "precision": 0.25,
+              "recall": 0.25
+            },
+            "pairs": 18,
+            "prevalence": 0.2222222222222222,
+            "roc_auc": 0.3392857142857143
+          },
+          "fixed_blend": {
+            "ap_minus_prevalence": 0.3908730158730158,
+            "average_precision": 0.613095238095238,
+            "conflicts": 4,
+            "flag_20_percent": {
+              "expected_conflicts": 2.0,
+              "pairs": 4,
+              "precision": 0.5,
+              "recall": 0.5
+            },
+            "pairs": 18,
+            "prevalence": 0.2222222222222222,
+            "roc_auc": 0.75
+          },
+          "fold_prevalence": {
+            "ap_minus_prevalence": 0.0,
+            "average_precision": 0.2222222222222222,
+            "conflicts": 4,
+            "flag_20_percent": {
+              "expected_conflicts": 0.8888888888888888,
+              "pairs": 4,
+              "precision": 0.2222222222222222,
+              "recall": 0.2222222222222222
+            },
+            "pairs": 18,
+            "prevalence": 0.2222222222222222,
+            "roc_auc": 0.5
+          },
+          "lexical_tfidf_cosine": {
+            "ap_minus_prevalence": 0.2222222222222222,
+            "average_precision": 0.4444444444444444,
+            "conflicts": 4,
+            "flag_20_percent": {
+              "expected_conflicts": 2.0,
+              "pairs": 4,
+              "precision": 0.5,
+              "recall": 0.5
+            },
+            "pairs": 18,
+            "prevalence": 0.2222222222222222,
+            "roc_auc": 0.7857142857142857
+          },
+          "path_overlap": {
+            "ap_minus_prevalence": 0.375,
+            "average_precision": 0.5972222222222222,
+            "conflicts": 4,
+            "flag_20_percent": {
+              "expected_conflicts": 2.0,
+              "pairs": 4,
+              "precision": 0.5,
+              "recall": 0.5
+            },
+            "pairs": 18,
+            "prevalence": 0.2222222222222222,
+            "roc_auc": 0.7232142857142856
+          }
+        },
+        "strict_models": {
+          "dense_path_logistic": {
+            "ap_minus_prevalence": 0.01666666666666669,
+            "average_precision": 0.18333333333333335,
+            "conflicts": 2,
+            "flag_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 3,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "pairs": 12,
+            "prevalence": 0.16666666666666666,
+            "roc_auc": 0.35
+          },
+          "dense_semantic_path_logistic": {
+            "ap_minus_prevalence": 0.0,
+            "average_precision": 0.16666666666666666,
+            "conflicts": 2,
+            "flag_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 3,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "pairs": 12,
+            "prevalence": 0.16666666666666666,
+            "roc_auc": 0.25
+          },
+          "fixed_blend": {
+            "ap_minus_prevalence": 0.44444444444444453,
+            "average_precision": 0.6111111111111112,
+            "conflicts": 2,
+            "flag_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 3,
+              "precision": 0.3333333333333333,
+              "recall": 0.5
+            },
+            "pairs": 12,
+            "prevalence": 0.16666666666666666,
+            "roc_auc": 0.65
+          },
+          "fold_prevalence": {
+            "ap_minus_prevalence": 0.0,
+            "average_precision": 0.16666666666666666,
+            "conflicts": 2,
+            "flag_20_percent": {
+              "expected_conflicts": 0.5,
+              "pairs": 3,
+              "precision": 0.16666666666666666,
+              "recall": 0.25
+            },
+            "pairs": 12,
+            "prevalence": 0.16666666666666666,
+            "roc_auc": 0.5
+          },
+          "lexical_tfidf_cosine": {
+            "ap_minus_prevalence": 0.20000000000000004,
+            "average_precision": 0.3666666666666667,
+            "conflicts": 2,
+            "flag_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 3,
+              "precision": 0.3333333333333333,
+              "recall": 0.5
+            },
+            "pairs": 12,
+            "prevalence": 0.16666666666666666,
+            "roc_auc": 0.75
+          },
+          "path_overlap": {
+            "ap_minus_prevalence": 0.41666666666666674,
+            "average_precision": 0.5833333333333334,
+            "conflicts": 2,
+            "flag_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 3,
+              "precision": 0.3333333333333333,
+              "recall": 0.5
+            },
+            "pairs": 12,
+            "prevalence": 0.16666666666666666,
+            "roc_auc": 0.575
+          }
+        },
+        "strict_test_conflicts": 2,
+        "strict_test_pairs": 12,
+        "strict_test_prevalence": 0.16666666666666666,
+        "test_pairs": 18,
+        "test_prevalence": 0.2222222222222222,
+        "test_repositories": 18,
+        "train_pairs": 72,
+        "train_repositories": 72,
+        "training_prevalence": 0.1527777777777778
+      },
+      {
+        "feature_and_fit_seconds": 0.05345477900118567,
+        "fold": 3,
+        "models": {
+          "dense_path_logistic": {
+            "ap_minus_prevalence": 0.026984126984127,
+            "average_precision": 0.1380952380952381,
+            "conflicts": 2,
+            "flag_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "pairs": 18,
+            "prevalence": 0.1111111111111111,
+            "roc_auc": 0.40625
+          },
+          "dense_semantic_path_logistic": {
+            "ap_minus_prevalence": 0.02281746031746032,
+            "average_precision": 0.13392857142857142,
+            "conflicts": 2,
+            "flag_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "pairs": 18,
+            "prevalence": 0.1111111111111111,
+            "roc_auc": 0.40625
+          },
+          "fixed_blend": {
+            "ap_minus_prevalence": 0.13174603174603175,
+            "average_precision": 0.24285714285714285,
+            "conflicts": 2,
+            "flag_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "pairs": 18,
+            "prevalence": 0.1111111111111111,
+            "roc_auc": 0.71875
+          },
+          "fold_prevalence": {
+            "ap_minus_prevalence": 0.0,
+            "average_precision": 0.1111111111111111,
+            "conflicts": 2,
+            "flag_20_percent": {
+              "expected_conflicts": 0.4444444444444444,
+              "pairs": 4,
+              "precision": 0.1111111111111111,
+              "recall": 0.2222222222222222
+            },
+            "pairs": 18,
+            "prevalence": 0.1111111111111111,
+            "roc_auc": 0.5
+          },
+          "lexical_tfidf_cosine": {
+            "ap_minus_prevalence": 0.2555555555555556,
+            "average_precision": 0.3666666666666667,
+            "conflicts": 2,
+            "flag_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 4,
+              "precision": 0.25,
+              "recall": 0.5
+            },
+            "pairs": 18,
+            "prevalence": 0.1111111111111111,
+            "roc_auc": 0.84375
+          },
+          "path_overlap": {
+            "ap_minus_prevalence": 0.04444444444444445,
+            "average_precision": 0.15555555555555556,
+            "conflicts": 2,
+            "flag_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "pairs": 18,
+            "prevalence": 0.1111111111111111,
+            "roc_auc": 0.515625
+          }
+        },
+        "strict_models": {
+          "dense_path_logistic": {
+            "ap_minus_prevalence": 0.006410256410256401,
+            "average_precision": 0.08333333333333333,
+            "conflicts": 1,
+            "flag_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 3,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "pairs": 13,
+            "prevalence": 0.07692307692307693,
+            "roc_auc": 0.08333333333333337
+          },
+          "dense_semantic_path_logistic": {
+            "ap_minus_prevalence": 0.013986013986013984,
+            "average_precision": 0.09090909090909091,
+            "conflicts": 1,
+            "flag_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 3,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "pairs": 13,
+            "prevalence": 0.07692307692307693,
+            "roc_auc": 0.16666666666666663
+          },
+          "fixed_blend": {
+            "ap_minus_prevalence": 0.12307692307692308,
+            "average_precision": 0.2,
+            "conflicts": 1,
+            "flag_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 3,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "pairs": 13,
+            "prevalence": 0.07692307692307693,
+            "roc_auc": 0.6666666666666667
+          },
+          "fold_prevalence": {
+            "ap_minus_prevalence": 0.0,
+            "average_precision": 0.07692307692307693,
+            "conflicts": 1,
+            "flag_20_percent": {
+              "expected_conflicts": 0.23076923076923078,
+              "pairs": 3,
+              "precision": 0.07692307692307693,
+              "recall": 0.23076923076923078
+            },
+            "pairs": 13,
+            "prevalence": 0.07692307692307693,
+            "roc_auc": 0.5
+          },
+          "lexical_tfidf_cosine": {
+            "ap_minus_prevalence": 0.2564102564102564,
+            "average_precision": 0.3333333333333333,
+            "conflicts": 1,
+            "flag_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 3,
+              "precision": 0.3333333333333333,
+              "recall": 1.0
+            },
+            "pairs": 13,
+            "prevalence": 0.07692307692307693,
+            "roc_auc": 0.8333333333333334
+          },
+          "path_overlap": {
+            "ap_minus_prevalence": 0.04807692307692307,
+            "average_precision": 0.125,
+            "conflicts": 1,
+            "flag_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 3,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "pairs": 13,
+            "prevalence": 0.07692307692307693,
+            "roc_auc": 0.41666666666666663
+          }
+        },
+        "strict_test_conflicts": 1,
+        "strict_test_pairs": 13,
+        "strict_test_prevalence": 0.07692307692307693,
+        "test_pairs": 18,
+        "test_prevalence": 0.1111111111111111,
+        "test_repositories": 18,
+        "train_pairs": 72,
+        "train_repositories": 72,
+        "training_prevalence": 0.18055555555555555
+      },
+      {
+        "feature_and_fit_seconds": 0.050303349999012426,
+        "fold": 4,
+        "models": {
+          "dense_path_logistic": {
+            "ap_minus_prevalence": 0.08533868092691621,
+            "average_precision": 0.3075609031491384,
+            "conflicts": 4,
+            "flag_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 4,
+              "precision": 0.25,
+              "recall": 0.25
+            },
+            "pairs": 18,
+            "prevalence": 0.2222222222222222,
+            "roc_auc": 0.48214285714285715
+          },
+          "dense_semantic_path_logistic": {
+            "ap_minus_prevalence": 0.08533868092691621,
+            "average_precision": 0.3075609031491384,
+            "conflicts": 4,
+            "flag_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 4,
+              "precision": 0.25,
+              "recall": 0.25
+            },
+            "pairs": 18,
+            "prevalence": 0.2222222222222222,
+            "roc_auc": 0.48214285714285715
+          },
+          "fixed_blend": {
+            "ap_minus_prevalence": 0.2193986568986569,
+            "average_precision": 0.4416208791208791,
+            "conflicts": 4,
+            "flag_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 4,
+              "precision": 0.25,
+              "recall": 0.25
+            },
+            "pairs": 18,
+            "prevalence": 0.2222222222222222,
+            "roc_auc": 0.5178571428571428
+          },
+          "fold_prevalence": {
+            "ap_minus_prevalence": 0.0,
+            "average_precision": 0.2222222222222222,
+            "conflicts": 4,
+            "flag_20_percent": {
+              "expected_conflicts": 0.8888888888888888,
+              "pairs": 4,
+              "precision": 0.2222222222222222,
+              "recall": 0.2222222222222222
+            },
+            "pairs": 18,
+            "prevalence": 0.2222222222222222,
+            "roc_auc": 0.5
+          },
+          "lexical_tfidf_cosine": {
+            "ap_minus_prevalence": 0.15753968253968254,
+            "average_precision": 0.37976190476190474,
+            "conflicts": 4,
+            "flag_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 4,
+              "precision": 0.25,
+              "recall": 0.25
+            },
+            "pairs": 18,
+            "prevalence": 0.2222222222222222,
+            "roc_auc": 0.6428571428571428
+          },
+          "path_overlap": {
+            "ap_minus_prevalence": 0.23888888888888887,
+            "average_precision": 0.4611111111111111,
+            "conflicts": 4,
+            "flag_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 4,
+              "precision": 0.25,
+              "recall": 0.25
+            },
+            "pairs": 18,
+            "prevalence": 0.2222222222222222,
+            "roc_auc": 0.48214285714285715
+          }
+        },
+        "strict_models": {
+          "dense_path_logistic": {
+            "ap_minus_prevalence": 0.1,
+            "average_precision": 0.26666666666666666,
+            "conflicts": 2,
+            "flag_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 3,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "pairs": 12,
+            "prevalence": 0.16666666666666666,
+            "roc_auc": 0.6
+          },
+          "dense_semantic_path_logistic": {
+            "ap_minus_prevalence": 0.1,
+            "average_precision": 0.26666666666666666,
+            "conflicts": 2,
+            "flag_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 3,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "pairs": 12,
+            "prevalence": 0.16666666666666666,
+            "roc_auc": 0.6
+          },
+          "fixed_blend": {
+            "ap_minus_prevalence": 0.4242424242424243,
+            "average_precision": 0.5909090909090909,
+            "conflicts": 2,
+            "flag_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 3,
+              "precision": 0.3333333333333333,
+              "recall": 0.5
+            },
+            "pairs": 12,
+            "prevalence": 0.16666666666666666,
+            "roc_auc": 0.55
+          },
+          "fold_prevalence": {
+            "ap_minus_prevalence": 0.0,
+            "average_precision": 0.16666666666666666,
+            "conflicts": 2,
+            "flag_20_percent": {
+              "expected_conflicts": 0.5,
+              "pairs": 3,
+              "precision": 0.16666666666666666,
+              "recall": 0.25
+            },
+            "pairs": 12,
+            "prevalence": 0.16666666666666666,
+            "roc_auc": 0.5
+          },
+          "lexical_tfidf_cosine": {
+            "ap_minus_prevalence": 0.2833333333333333,
+            "average_precision": 0.45,
+            "conflicts": 2,
+            "flag_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 3,
+              "precision": 0.3333333333333333,
+              "recall": 0.5
+            },
+            "pairs": 12,
+            "prevalence": 0.16666666666666666,
+            "roc_auc": 0.7999999999999999
+          },
+          "path_overlap": {
+            "ap_minus_prevalence": 0.41666666666666674,
+            "average_precision": 0.5833333333333334,
+            "conflicts": 2,
+            "flag_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 3,
+              "precision": 0.3333333333333333,
+              "recall": 0.5
+            },
+            "pairs": 12,
+            "prevalence": 0.16666666666666666,
+            "roc_auc": 0.525
+          }
+        },
+        "strict_test_conflicts": 2,
+        "strict_test_pairs": 12,
+        "strict_test_prevalence": 0.16666666666666666,
+        "test_pairs": 18,
+        "test_prevalence": 0.2222222222222222,
+        "test_repositories": 18,
+        "train_pairs": 72,
+        "train_repositories": 72,
+        "training_prevalence": 0.1527777777777778
+      }
+    ],
+    "metric_note": "Pooled OOF AP is primary. Within-fold AP/AUC and prevalence are diagnostics only; no candidate or metric was reselected.",
+    "scheme": "prior repository/task grouped 5-fold",
+    "seed": 0
+  },
+  "limits": [
+    "Development-only, retrospective evidence.",
+    "The sealed test side was excluded before feature and label access.",
+    "No row-level scores, features, pair IDs, repositories, or task text are stored.",
+    "No minimum AP gain or sample-size gate is applied."
+  ],
+  "main_90": {
+    "cohort": {
+      "conflicts": 15,
+      "pairs": 90,
+      "prevalence": 0.16666666666666666,
+      "repositories": 90
+    },
+    "models": {
+      "dense_path_logistic": {
+        "ap_minus_prevalence": -0.01827084191386208,
+        "ap_minus_prevalence_95_cluster_interval": {
+          "high": 0.09731748148270031,
+          "low": -0.04912231693021747,
+          "n_valid": 2000,
+          "point": -0.01827084191386208
+        },
+        "average_precision": 0.14839582475280458,
+        "average_precision_95_cluster_interval": {
+          "high": 0.289395861884106,
+          "low": 0.08555994477827279,
+          "n_clusters": 90,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": 0.14839582475280458
+        },
+        "conflicts": 15,
+        "flag_20_percent": {
+          "expected_conflicts": 2.0,
+          "pairs": 18,
+          "precision": 0.1111111111111111,
+          "recall": 0.13333333333333333
+        },
+        "pairs": 90,
+        "prevalence": 0.16666666666666666,
+        "roc_auc": 0.39111111111111113,
+        "roc_auc_95_cluster_interval": {
+          "high": 0.5650711765005745,
+          "low": 0.23368875863060998,
+          "n_clusters": 90,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": 0.39111111111111113
+        }
+      },
+      "dense_semantic_path_logistic": {
+        "ap_minus_prevalence": -0.02263589395648455,
+        "ap_minus_prevalence_95_cluster_interval": {
+          "high": 0.08446299913312312,
+          "low": -0.050735079224864595,
+          "n_valid": 2000,
+          "point": -0.02263589395648455
+        },
+        "average_precision": 0.1440307727101821,
+        "average_precision_95_cluster_interval": {
+          "high": 0.2785786074616668,
+          "low": 0.0837797547661694,
+          "n_clusters": 90,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": 0.1440307727101821
+        },
+        "conflicts": 15,
+        "flag_20_percent": {
+          "expected_conflicts": 2.0,
+          "pairs": 18,
+          "precision": 0.1111111111111111,
+          "recall": 0.13333333333333333
+        },
+        "pairs": 90,
+        "prevalence": 0.16666666666666666,
+        "roc_auc": 0.3795555555555556,
+        "roc_auc_95_cluster_interval": {
+          "high": 0.551295731707317,
+          "low": 0.22365584709911376,
+          "n_clusters": 90,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": 0.3795555555555556
+        }
+      },
+      "fixed_blend": {
+        "ap_minus_prevalence": 0.09974377663174425,
+        "ap_minus_prevalence_95_cluster_interval": {
+          "high": 0.26795558051385165,
+          "low": 0.003150774601034765,
+          "n_valid": 2000,
+          "point": 0.09974377663174425
+        },
+        "average_precision": 0.2664104432984109,
+        "average_precision_95_cluster_interval": {
+          "high": 0.4535225605173162,
+          "low": 0.1278516670974016,
+          "n_clusters": 90,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": 0.2664104432984109
+        },
+        "conflicts": 15,
+        "flag_20_percent": {
+          "expected_conflicts": 3.0,
+          "pairs": 18,
+          "precision": 0.16666666666666666,
+          "recall": 0.2
+        },
+        "pairs": 90,
+        "prevalence": 0.16666666666666666,
+        "roc_auc": 0.6124444444444445,
+        "roc_auc_95_cluster_interval": {
+          "high": 0.7511071380607035,
+          "low": 0.4735195874084764,
+          "n_clusters": 90,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": 0.6124444444444445
+        }
+      },
+      "fold_prevalence": {
+        "ap_minus_prevalence": -0.018518518518518517,
+        "ap_minus_prevalence_95_cluster_interval": {
+          "high": 0.0036109483207697004,
+          "low": -0.025680233709645478,
+          "n_valid": 2000,
+          "point": -0.018518518518518517
+        },
+        "average_precision": 0.14814814814814814,
+        "average_precision_95_cluster_interval": {
+          "high": 0.22416890681003585,
+          "low": 0.08888888888888889,
+          "n_clusters": 90,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": 0.14814814814814814
+        },
+        "conflicts": 15,
+        "flag_20_percent": {
+          "expected_conflicts": 1.0,
+          "pairs": 18,
+          "precision": 0.05555555555555555,
+          "recall": 0.06666666666666667
+        },
+        "pairs": 90,
+        "prevalence": 0.16666666666666666,
+        "roc_auc": 0.372,
+        "roc_auc_95_cluster_interval": {
+          "high": 0.4913714801373029,
+          "low": 0.26399374999999997,
+          "n_clusters": 90,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": 0.372
+        }
+      },
+      "lexical_tfidf_cosine": {
+        "ap_minus_prevalence": 0.06569490925356239,
+        "ap_minus_prevalence_95_cluster_interval": {
+          "high": 0.2568969479323664,
+          "low": -0.001922457518475929,
+          "n_valid": 2000,
+          "point": 0.06569490925356239
+        },
+        "average_precision": 0.23236157592022905,
+        "average_precision_95_cluster_interval": {
+          "high": 0.43775317811977815,
+          "low": 0.128475455979276,
+          "n_clusters": 90,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": 0.23236157592022905
+        },
+        "conflicts": 15,
+        "flag_20_percent": {
+          "expected_conflicts": 5.0,
+          "pairs": 18,
+          "precision": 0.2777777777777778,
+          "recall": 0.3333333333333333
+        },
+        "pairs": 90,
+        "prevalence": 0.16666666666666666,
+        "roc_auc": 0.5946666666666667,
+        "roc_auc_95_cluster_interval": {
+          "high": 0.7483530405405402,
+          "low": 0.43979722222222223,
+          "n_clusters": 90,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": 0.5946666666666667
+        }
+      },
+      "path_overlap": {
+        "ap_minus_prevalence": 0.12425961525625104,
+        "ap_minus_prevalence_95_cluster_interval": {
+          "high": 0.3293587829716356,
+          "low": -0.003972354976007855,
+          "n_valid": 2000,
+          "point": 0.12425961525625104
+        },
+        "average_precision": 0.2909262819229177,
+        "average_precision_95_cluster_interval": {
+          "high": 0.5056400319765705,
+          "low": 0.12623205290544004,
+          "n_clusters": 90,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": 0.2909262819229177
+        },
+        "conflicts": 15,
+        "flag_20_percent": {
+          "expected_conflicts": 4.0,
+          "pairs": 18,
+          "precision": 0.2222222222222222,
+          "recall": 0.26666666666666666
+        },
+        "pairs": 90,
+        "prevalence": 0.16666666666666666,
+        "roc_auc": 0.5746666666666667,
+        "roc_auc_95_cluster_interval": {
+          "high": 0.7407349624060149,
+          "low": 0.40410684931506846,
+          "n_clusters": 90,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": 0.5746666666666667
+        }
+      }
+    },
+    "paired_primary_differences": {
+      "dense_path_logistic": {
+        "average_precision": {
+          "high": 0.0009017942468652915,
+          "low": -0.01833590043409893,
+          "n_clusters": 90,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": -0.004365052042622469,
+          "share_a_better": 0.0595
+        },
+        "direction": "dense_semantic_path_logistic minus dense_path_logistic",
+        "expected_conflicts_at_20_percent": {
+          "high": 0.0,
+          "low": -2.0,
+          "n_clusters": 90,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": 0.0,
+          "share_a_better": 0.0
+        },
+        "roc_auc": {
+          "high": 0.00699595959595962,
+          "low": -0.02965657258555251,
+          "n_clusters": 90,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": -0.011555555555555541,
+          "share_a_better": 0.095
+        }
+      },
+      "fixed_blend": {
+        "average_precision": {
+          "high": 0.028654380818696222,
+          "low": -0.28598418937431175,
+          "n_clusters": 90,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": -0.1223796705882288,
+          "share_a_better": 0.065
+        },
+        "direction": "dense_semantic_path_logistic minus fixed_blend",
+        "expected_conflicts_at_20_percent": {
+          "high": 3.0,
+          "low": -6.0,
+          "n_clusters": 90,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": -1.0,
+          "share_a_better": 0.206
+        },
+        "roc_auc": {
+          "high": -0.035462673038892556,
+          "low": -0.41884245166598105,
+          "n_clusters": 90,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": -0.23288888888888887,
+          "share_a_better": 0.011
+        }
+      },
+      "lexical_tfidf_cosine": {
+        "average_precision": {
+          "high": 0.011949812535852082,
+          "low": -0.26326047680425935,
+          "n_clusters": 90,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": -0.08833080321004694,
+          "share_a_better": 0.0375
+        },
+        "direction": "dense_semantic_path_logistic minus lexical_tfidf_cosine",
+        "expected_conflicts_at_20_percent": {
+          "high": 1.0,
+          "low": -7.0,
+          "n_clusters": 90,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": -3.0,
+          "share_a_better": 0.046
+        },
+        "roc_auc": {
+          "high": -0.016868986276881184,
+          "low": -0.41301812629937623,
+          "n_clusters": 90,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": -0.2151111111111111,
+          "share_a_better": 0.02
+        }
+      },
+      "path_overlap": {
+        "average_precision": {
+          "high": 0.0289976119694748,
+          "low": -0.3434919908077171,
+          "n_clusters": 90,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": -0.1468955092127356,
+          "share_a_better": 0.0615
+        },
+        "direction": "dense_semantic_path_logistic minus path_overlap",
+        "expected_conflicts_at_20_percent": {
+          "high": 2.0,
+          "low": -6.0,
+          "n_clusters": 90,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": -2.0,
+          "share_a_better": 0.1235
+        },
+        "roc_auc": {
+          "high": 0.048724724620192374,
+          "low": -0.41636513157894744,
+          "n_clusters": 90,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": -0.19511111111111107,
+          "share_a_better": 0.056
+        }
+      }
+    },
+    "random_20_percent_flag_reference": {
+      "expected_conflicts": 3.0,
+      "pairs": 18,
+      "precision": 0.16666666666666666,
+      "recall": 0.2
+    }
+  },
+  "model": {
+    "embedding_dimension": 384,
+    "max_tokens": 256,
+    "onnx_sha256": "b941bf19f1f1283680f449fa6a7336bb5600bdcd5f84d10ddc5cd72218a0fd21",
+    "provider": [
+      "CPUExecutionProvider"
+    ],
+    "repo": "sentence-transformers/all-MiniLM-L6-v2",
+    "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+    "threads": {
+      "onnx_inter_op": 1,
+      "onnx_intra_op": 1
+    },
+    "tokenizer_sha256": "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037"
+  },
+  "prior_code_commit": "139e50928",
+  "runtime_versions": {
+    "flatbuffers": "25.12.19",
+    "joblib": "1.6.0",
+    "narwhals": "2.28.0",
+    "numpy": "2.5.5",
+    "onnxruntime": "1.32.0",
+    "packaging": "26.4",
+    "protobuf": "7.36.2",
+    "scikit-learn": "1.9.1",
+    "scipy": "1.18.1",
+    "threadpoolctl": "3.8.0",
+    "tokenizers": "0.23.3"
+  },
+  "schema": "semantic-prestart-dev-1",
+  "status": "aggregate-only development comparison",
+  "strict_60": {
+    "cohort": {
+      "conflicts": 9,
+      "pairs": 60,
+      "prevalence": 0.15,
+      "repositories": 60
+    },
+    "models": {
+      "dense_path_logistic": {
+        "ap_minus_prevalence": 0.0033451740146352993,
+        "ap_minus_prevalence_95_cluster_interval": {
+          "high": 0.21953426255888903,
+          "low": -0.04100852145585574,
+          "n_valid": 1999,
+          "point": 0.0033451740146352993
+        },
+        "average_precision": 0.1533451740146353,
+        "average_precision_95_cluster_interval": {
+          "high": 0.37975287707244876,
+          "low": 0.0670962978737369,
+          "n_clusters": 60,
+          "n_skipped": 1,
+          "n_valid": 1999,
+          "point": 0.1533451740146353
+        },
+        "conflicts": 9,
+        "flag_20_percent": {
+          "expected_conflicts": 1.0,
+          "pairs": 12,
+          "precision": 0.08333333333333333,
+          "recall": 0.1111111111111111
+        },
+        "pairs": 60,
+        "prevalence": 0.15,
+        "roc_auc": 0.38997821350762524,
+        "roc_auc_95_cluster_interval": {
+          "high": 0.5921006944444445,
+          "low": 0.21010781671159037,
+          "n_clusters": 60,
+          "n_skipped": 1,
+          "n_valid": 1999,
+          "point": 0.38997821350762524
+        }
+      },
+      "dense_semantic_path_logistic": {
+        "ap_minus_prevalence": 0.0015503527517601312,
+        "ap_minus_prevalence_95_cluster_interval": {
+          "high": 0.21854762914077974,
+          "low": -0.043305702967715944,
+          "n_valid": 1999,
+          "point": 0.0015503527517601312
+        },
+        "average_precision": 0.15155035275176013,
+        "average_precision_95_cluster_interval": {
+          "high": 0.3798006645549902,
+          "low": 0.06567136693675683,
+          "n_clusters": 60,
+          "n_skipped": 1,
+          "n_valid": 1999,
+          "point": 0.15155035275176013
+        },
+        "conflicts": 9,
+        "flag_20_percent": {
+          "expected_conflicts": 1.0,
+          "pairs": 12,
+          "precision": 0.08333333333333333,
+          "recall": 0.1111111111111111
+        },
+        "pairs": 60,
+        "prevalence": 0.15,
+        "roc_auc": 0.3790849673202614,
+        "roc_auc_95_cluster_interval": {
+          "high": 0.5956794283052145,
+          "low": 0.19617544934640524,
+          "n_clusters": 60,
+          "n_skipped": 1,
+          "n_valid": 1999,
+          "point": 0.3790849673202614
+        }
+      },
+      "fixed_blend": {
+        "ap_minus_prevalence": 0.12711495296174977,
+        "ap_minus_prevalence_95_cluster_interval": {
+          "high": 0.38492220279720285,
+          "low": -0.0109476376467115,
+          "n_valid": 1999,
+          "point": 0.12711495296174977
+        },
+        "average_precision": 0.27711495296174976,
+        "average_precision_95_cluster_interval": {
+          "high": 0.5321411015774054,
+          "low": 0.09164961013645226,
+          "n_clusters": 60,
+          "n_skipped": 1,
+          "n_valid": 1999,
+          "point": 0.27711495296174976
+        },
+        "conflicts": 9,
+        "flag_20_percent": {
+          "expected_conflicts": 2.0,
+          "pairs": 12,
+          "precision": 0.16666666666666666,
+          "recall": 0.2222222222222222
+        },
+        "pairs": 60,
+        "prevalence": 0.15,
+        "roc_auc": 0.5490196078431373,
+        "roc_auc_95_cluster_interval": {
+          "high": 0.7450980392156863,
+          "low": 0.3557613821209825,
+          "n_clusters": 60,
+          "n_skipped": 1,
+          "n_valid": 1999,
+          "point": 0.5490196078431373
+        }
+      },
+      "fold_prevalence": {
+        "ap_minus_prevalence": -0.01256038647342994,
+        "ap_minus_prevalence_95_cluster_interval": {
+          "high": 0.06249999999999997,
+          "low": -0.02122051452159812,
+          "n_valid": 1999,
+          "point": -0.01256038647342994
+        },
+        "average_precision": 0.13743961352657005,
+        "average_precision_95_cluster_interval": {
+          "high": 0.25023943135054244,
+          "low": 0.06666666666666667,
+          "n_clusters": 60,
+          "n_skipped": 1,
+          "n_valid": 1999,
+          "point": 0.13743961352657005
+        },
+        "conflicts": 9,
+        "flag_20_percent": {
+          "expected_conflicts": 1.1538461538461537,
+          "pairs": 12,
+          "precision": 0.09615384615384615,
+          "recall": 0.1282051282051282
+        },
+        "pairs": 60,
+        "prevalence": 0.15,
+        "roc_auc": 0.40849673202614384,
+        "roc_auc_95_cluster_interval": {
+          "high": 0.596256868131868,
+          "low": 0.25924629629629636,
+          "n_clusters": 60,
+          "n_skipped": 1,
+          "n_valid": 1999,
+          "point": 0.40849673202614384
+        }
+      },
+      "lexical_tfidf_cosine": {
+        "ap_minus_prevalence": 0.1081673965889701,
+        "ap_minus_prevalence_95_cluster_interval": {
+          "high": 0.3932366822991821,
+          "low": 0.01247251529506332,
+          "n_valid": 1999,
+          "point": 0.1081673965889701
+        },
+        "average_precision": 0.2581673965889701,
+        "average_precision_95_cluster_interval": {
+          "high": 0.5589886043796582,
+          "low": 0.1127701898133105,
+          "n_clusters": 60,
+          "n_skipped": 1,
+          "n_valid": 1999,
+          "point": 0.2581673965889701
+        },
+        "conflicts": 9,
+        "flag_20_percent": {
+          "expected_conflicts": 4.0,
+          "pairs": 12,
+          "precision": 0.3333333333333333,
+          "recall": 0.4444444444444444
+        },
+        "pairs": 60,
+        "prevalence": 0.15,
+        "roc_auc": 0.6427015250544662,
+        "roc_auc_95_cluster_interval": {
+          "high": 0.8436699797843666,
+          "low": 0.44356783521489407,
+          "n_clusters": 60,
+          "n_skipped": 1,
+          "n_valid": 1999,
+          "point": 0.6427015250544662
+        }
+      },
+      "path_overlap": {
+        "ap_minus_prevalence": 0.15442581549659587,
+        "ap_minus_prevalence_95_cluster_interval": {
+          "high": 0.45191236392385814,
+          "low": -0.020103149604373597,
+          "n_valid": 1999,
+          "point": 0.15442581549659587
+        },
+        "average_precision": 0.30442581549659586,
+        "average_precision_95_cluster_interval": {
+          "high": 0.5868336674586674,
+          "low": 0.08561627287827138,
+          "n_clusters": 60,
+          "n_skipped": 1,
+          "n_valid": 1999,
+          "point": 0.30442581549659586
+        },
+        "conflicts": 9,
+        "flag_20_percent": {
+          "expected_conflicts": 2.0,
+          "pairs": 12,
+          "precision": 0.16666666666666666,
+          "recall": 0.2222222222222222
+        },
+        "pairs": 60,
+        "prevalence": 0.15,
+        "roc_auc": 0.485838779956427,
+        "roc_auc_95_cluster_interval": {
+          "high": 0.7223090277777778,
+          "low": 0.24755400849150855,
+          "n_clusters": 60,
+          "n_skipped": 1,
+          "n_valid": 1999,
+          "point": 0.485838779956427
+        }
+      }
+    },
+    "paired_primary_differences": {
+      "dense_path_logistic": {
+        "average_precision": {
+          "high": 0.006122801091087568,
+          "low": -0.0090490923140707,
+          "n_clusters": 60,
+          "n_skipped": 1,
+          "n_valid": 1999,
+          "point": -0.001794821262875168,
+          "share_a_better": 0.295647823911956
+        },
+        "direction": "dense_semantic_path_logistic minus dense_path_logistic",
+        "expected_conflicts_at_20_percent": {
+          "high": 0.0,
+          "low": 0.0,
+          "n_clusters": 60,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": 0.0,
+          "share_a_better": 0.0
+        },
+        "roc_auc": {
+          "high": 0.02801612200435725,
+          "low": -0.04825147897924183,
+          "n_clusters": 60,
+          "n_skipped": 1,
+          "n_valid": 1999,
+          "point": -0.010893246187363814,
+          "share_a_better": 0.26163081540770383
+        }
+      },
+      "fixed_blend": {
+        "average_precision": {
+          "high": 0.15029800227976323,
+          "low": -0.37428495642481135,
+          "n_clusters": 60,
+          "n_skipped": 1,
+          "n_valid": 1999,
+          "point": -0.12556460020998964,
+          "share_a_better": 0.1905952976488244
+        },
+        "direction": "dense_semantic_path_logistic minus fixed_blend",
+        "expected_conflicts_at_20_percent": {
+          "high": 2.0,
+          "low": -5.0,
+          "n_clusters": 60,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": -1.0,
+          "share_a_better": 0.1295
+        },
+        "roc_auc": {
+          "high": 0.10241061702458763,
+          "low": -0.4248378139134441,
+          "n_clusters": 60,
+          "n_skipped": 1,
+          "n_valid": 1999,
+          "point": -0.16993464052287588,
+          "share_a_better": 0.09254627313656828
+        }
+      },
+      "lexical_tfidf_cosine": {
+        "average_precision": {
+          "high": 0.05694412237661327,
+          "low": -0.34901298849845835,
+          "n_clusters": 60,
+          "n_skipped": 1,
+          "n_valid": 1999,
+          "point": -0.10661704383720996,
+          "share_a_better": 0.08254127063531766
+        },
+        "direction": "dense_semantic_path_logistic minus lexical_tfidf_cosine",
+        "expected_conflicts_at_20_percent": {
+          "high": 0.0,
+          "low": -5.0,
+          "n_clusters": 60,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": -3.0,
+          "share_a_better": 0.0055
+        },
+        "roc_auc": {
+          "high": -0.08154786220043576,
+          "low": -0.4520415094339622,
+          "n_clusters": 60,
+          "n_skipped": 1,
+          "n_valid": 1999,
+          "point": -0.2636165577342048,
+          "share_a_better": 0.0030015007503751876
+        }
+      },
+      "path_overlap": {
+        "average_precision": {
+          "high": 0.16020594098709207,
+          "low": -0.43361845073244343,
+          "n_clusters": 60,
+          "n_skipped": 1,
+          "n_valid": 1999,
+          "point": -0.15287546274483574,
+          "share_a_better": 0.18359179589794897
+        },
+        "direction": "dense_semantic_path_logistic minus path_overlap",
+        "expected_conflicts_at_20_percent": {
+          "high": 2.0,
+          "low": -4.0,
+          "n_clusters": 60,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": -1.0,
+          "share_a_better": 0.183
+        },
+        "roc_auc": {
+          "high": 0.24009090909090888,
+          "low": -0.4205518255329575,
+          "n_clusters": 60,
+          "n_skipped": 1,
+          "n_valid": 1999,
+          "point": -0.10675381263616557,
+          "share_a_better": 0.25512756378189094
+        }
+      }
+    },
+    "random_20_percent_flag_reference": {
+      "expected_conflicts": 1.8,
+      "pairs": 12,
+      "precision": 0.15,
+      "recall": 0.2
+    }
+  }
+}
