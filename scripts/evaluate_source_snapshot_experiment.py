@@ -52,16 +52,19 @@ from evaluate_history_experiment import (  # noqa: E402
     BOOTSTRAP_SEED,
     N_TREES,
     OPERATING_POINTS,
+    SEALED_SPLIT,
     _atomic_json,
     _base_features,
     _load_json,
     _make_folds,
     _metric_block,
     _out_of_fold,
+    _require_development_rows,
     _sha256,
     load_product,
     load_table,
     now_iso,
+    verified_development_scope,
     validate_history,
 )
 from evaltools.bootstrap import paired_difference  # noqa: E402
@@ -260,8 +263,10 @@ def validate_id_set(records, product):
             f"{len(extra)} extra")
 
 
-def complete_rows(records, table, product, text_variant):
+def complete_rows(records, table, product, text_variant,
+                  development_ids=None):
     """Join shard rows to the table and keep rows with fixed valid features."""
+    _require_development_rows(records, development_ids)
     table_pairs = {pair["instance_id"]: pair for pair in table["pairs"]}
     counts = Counter()
     usable = []
@@ -365,13 +370,15 @@ def _cohort(rows):
     }
 
 
-def compare(rows, table, feature_functions, n_boot, seed):
+def compare(rows, table, feature_functions, n_boot, seed,
+            development_ids=None):
     """Fit fixed out-of-fold models on identical rows and folds."""
+    _require_development_rows(rows, development_ids)
     labels = [row["label"] for row in rows]
     if len(set(labels)) < 2:
         raise ValueError("complete cases lack both outcome classes")
     repos = [row["repo"] for row in rows]
-    folds, fold_details = _make_folds(rows, table)
+    folds, fold_details = _make_folds(rows, table, development_ids)
     scores = {}
     for name, feature_function in feature_functions.items():
         scores[name] = _out_of_fold(rows, folds, feature_function)
@@ -398,14 +405,17 @@ def compare(rows, table, feature_functions, n_boot, seed):
     }
 
 
-def load_history_comparator(history_path, table, product, source_rows):
+def load_history_comparator(history_path, table, product, source_rows,
+                            development_ids, sealed_test_ids):
     """Align history-complete rows to the source-complete rows."""
+    _require_development_rows(source_rows, development_ids)
     document = _load_json(history_path)
     if not isinstance(document, dict) or not isinstance(
             document.get("records"), list):
         raise ValueError("history file has no records list")
     usable, attrition = validate_history(
-        document["records"], table, product)
+        document["records"], table, product, development_ids,
+        sealed_test_ids)
     by_id = {row["instance_id"]: row for row in usable}
     matched = []
     for row in source_rows:
@@ -420,7 +430,9 @@ def load_history_comparator(history_path, table, product, source_rows):
     source_ids = {row["instance_id"] for row in source_rows}
     history_ids = set(by_id)
     info = {
-        "history_records": len(document["records"]),
+        "history_records": attrition["history_records"],
+        "sealed_test_records_excluded": (
+            attrition["sealed_test_records_excluded"]),
         "history_usable_pairs": len(usable),
         "matched_pairs": len(matched),
         "matched_conflicts": sum(row["label"] for row in matched),
@@ -442,7 +454,7 @@ def _variant_note(text_variant):
 
 def build_summary(table, attrition, result, shard_info, text_variant,
                   product_path, history_path, history_info, history_result,
-                  n_boot, seed):
+                  n_boot, seed, sealed_info=None):
     source_protocol = {
         "models": {
             "v02_no_source": (
@@ -516,6 +528,7 @@ def build_summary(table, attrition, result, shard_info, text_variant,
         "paired_ap_change": result["paired_ap_change"][
             "v02_plus_source_minus_v02_no_source"],
         "folds": result["folds"],
+        "sealed_split": sealed_info,
         "limits": [
             "The shard rows must cover the full product set. A partial array "
             "fails aggregation instead of reporting a biased subset.",
@@ -548,33 +561,42 @@ def build_summary(table, attrition, result, shard_info, text_variant,
 
 def run(shards, table_path, product_path, text_variant, shard_count, out_path,
         history_path=None, n_boot=BOOTSTRAPS, seed=BOOTSTRAP_SEED,
-        expected_manifest_sha256=None):
+        expected_manifest_sha256=None, sealed_split=SEALED_SPLIT):
     table = load_table(table_path)
     product = load_product(product_path, table)
+    scope = verified_development_scope(table, product, sealed_split)
     shard_info = load_shards(
         shards, table, text_variant, shard_count, expected_manifest_sha256)
     validate_id_set(shard_info["rows"], product)
+    development_records = [
+        record for record in shard_info["rows"]
+        if record.get("instance_id") in scope["development_ids"]]
     rows, attrition = complete_rows(
-        shard_info["rows"], table, product, text_variant)
+        development_records, scope["table"], scope["product"], text_variant,
+        scope["development_ids"])
+    attrition["sealed_test_shard_records_excluded"] = (
+        len(shard_info["rows"]) - len(development_records))
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        result = compare(rows, table, {
+        result = compare(rows, scope["table"], {
             "v02_no_source": _base_features,
             "v02_plus_source": _plus_source_features,
-        }, n_boot, seed)
+        }, n_boot, seed, scope["development_ids"])
         history_info = None
         history_result = None
         if history_path is not None:
             matched, history_info = load_history_comparator(
-                history_path, table, product, rows)
-            history_result = compare(matched, table, {
+                history_path, scope["table"], scope["product"], rows,
+                scope["development_ids"], scope["test_ids"])
+            history_result = compare(matched, scope["table"], {
                 "v02_no_source": _base_features,
                 "v02_plus_source": _plus_source_features,
                 "v02_plus_history": _plus_history_features,
-            }, n_boot, seed)
+            }, n_boot, seed, scope["development_ids"])
     summary = build_summary(
         table, attrition, result, shard_info, text_variant, product_path,
-        history_path, history_info, history_result, n_boot, seed)
+        history_path, history_info, history_result, n_boot, seed,
+        sealed_info=scope["summary"])
     _atomic_json(out_path, summary)
     return summary
 
@@ -592,6 +614,9 @@ def build_parser():
     parser.add_argument("--shard-count", type=int, default=32)
     parser.add_argument("--manifest-sha256",
                         help="optional pin for the staged manifest digest")
+    parser.add_argument("--sealed-split", type=Path,
+                        default=SEALED_SPLIT,
+                        help="frozen split manifest required for development CV")
     parser.add_argument("--history", type=Path,
                         help="optional history collector output for an "
                              "aligned comparator")
@@ -606,7 +631,7 @@ def main(argv=None):
         summary = run(
             args.shards, args.table, args.product, args.text_variant,
             args.shard_count, args.out, args.history, args.bootstrap,
-            args.seed, args.manifest_sha256)
+            args.seed, args.manifest_sha256, args.sealed_split)
     except (ValueError, OSError, json.JSONDecodeError) as exc:
         raise SystemExit(f"error: {exc}") from exc
 
