@@ -18,5 +18,12 @@ labels, AI decision trails, session IDs, large model weights, generated caches
 and task-worktree outputs are not included. Aggregate result JSONs, the pinned
 model hash manifest and the sanitized prestart artifact are included.
 
+The strict cohort label audit applies to every strict 60-pair analysis in this
+record. The original nine-label results are retained. The current-head
+sensitivity has eight conflicts, and the only downstream AUC interval that
+excluded zero no longer does. No reliable strict conflict-prediction gain is
+claimed. The earlier prestart and semantic strict results were already null or
+weak and remain so.
+
 This is exploratory research. It is not a deployment claim, not confirmatory
 validation and not a population base-rate estimate.
