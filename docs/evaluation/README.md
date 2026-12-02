@@ -186,9 +186,10 @@ Policies compare `unrestricted_parallel` (run everything concurrently),
 `conservative_serial` (serialize every pair), an analytic `random_expected`
 baseline at the realized serialization rate, and tie-safe top-fraction gating.
 
-By default, natural-cohort runs filter strictly to `dev_ids` in
-`data/natural-cohort-2026-11/sealed-split.json`, leaving the sealed test set
-untouched:
+Natural runs accept only development labels. Before reading any label or score,
+the loader verifies the canonical frozen-manifest digest and checks every source
+pair ID and repository against that manifest. The CLI has no sealed-test selector.
+The default source remains `natural-title`:
 
 ```sh
 python3 scripts/simulate_scheduling.py --source natural-title
@@ -198,8 +199,13 @@ python3 scripts/simulate_scheduling.py --source synthetic
 ```
 
 Pass `--markdown` or `--json` to save reports, or `--plot` to save a
-tradeoff curve. Touching sealed test pairs requires `--split test --include-sealed`
-or `--split all --include-sealed`.
+tradeoff curve. The natural loader rejects every split selector except `dev`.
+
+Natural score files and figures are descriptive historical simulations from
+before the sealed freeze. Their cached cohort-wide cross-validation fits may use
+rows now assigned to the sealed side. Cached title features use PR titles written
+after coding began. Do not describe these cached scores as development-fit or use
+them to select predictors.
 
 ### Limits
 
@@ -207,6 +213,6 @@ or `--split all --include-sealed`.
   dispatch-time tradeoffs on recorded pairs rather than causal live-agent
   effects.
 - Default unit durations (`1.0` parallel, `2.0` serial) and the assumed
-  conflict `rework_penalty` are analytical parameters; `breakeven_rework_penalty`
-  reports the minimum rework cost needed for a policy to beat unrestricted
-  parallelism in effective time.
+  conflict `rework_penalty` of `2.0` are analytical parameters;
+  `breakeven_rework_penalty` reports the minimum rework cost needed for a policy
+  to beat unrestricted parallelism in effective time.

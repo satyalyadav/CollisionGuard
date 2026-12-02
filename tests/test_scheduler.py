@@ -1,17 +1,19 @@
+import io
 import json
 import math
-import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import simulate_scheduling 
-from evaltools import scheduler
+import simulate_scheduling
+from evaltools import scheduler, sealed
 
 
 def _make_records(labels, repos=None):
@@ -20,6 +22,24 @@ def _make_records(labels, repos=None):
         {"instance_id": f"pair-{i}", "repo": repos[i], "label": lbl}
         for i, lbl in enumerate(labels)
     ]
+
+
+def _make_synthetic_manifest():
+    dev_repo = next(f"fixture/dev-{i}" for i in range(10000) if sealed.side(f"fixture/dev-{i}") == "dev")
+    test_repo = next(f"fixture/test-{i}" for i in range(10000) if sealed.side(f"fixture/test-{i}") == "test")
+    rows = [
+        {"instance_id": "fixture-dev-pair", "repo": dev_repo, "label": 0},
+        {"instance_id": "fixture-test-pair", "repo": test_repo, "label": 1},
+    ]
+    manifest = sealed.freeze(rows, source="synthetic-fixture", frozen_at="2026-01-01T00:00:00+00:00")
+    return rows, manifest
+
+
+class _PoisonRow(dict):
+    def __getitem__(self, key):
+        if key in ("label", "fixture_score"):
+            raise AssertionError(f"read poison field {key}")
+        return super().__getitem__(key)
 
 
 class TestSelectionHelpers(unittest.TestCase):
@@ -54,6 +74,20 @@ class TestSelectionHelpers(unittest.TestCase):
 
 
 class TestSimulationMath(unittest.TestCase):
+    def test_library_default_rework_penalty_is_two(self):
+        records = _make_records([1, 0])
+        actual = scheduler.compare_schedulers(records, {"model": [0.9, 0.1]}, budgets=(0.5,))
+        explicit = scheduler.compare_schedulers(
+            records,
+            {"model": [0.9, 0.1]},
+            budgets=(0.5,),
+            rework_penalty=2.0,
+        )
+        self.assertEqual(
+            simulate_scheduling._clean_json(actual),
+            simulate_scheduling._clean_json(explicit),
+        )
+
     def test_baselines_extremes(self):
         records = _make_records([1, 0, 1, 0])
         res = scheduler.simulate_baselines(records, rework_penalty=2.0)
@@ -140,21 +174,116 @@ class TestSimulateSchedulingCLI(unittest.TestCase):
         test_ids = set(sealed["test_ids"])
         dev_ids = set(sealed["dev_ids"])
 
-        records, scores_by_model, _ = simulate_scheduling.load_natural_results("natural-title", split="dev")
-        loaded_ids = {r["instance_id"] for r in records}
-        self.assertTrue(loaded_ids)
-        self.assertTrue(loaded_ids.issubset(dev_ids))
-        self.assertEqual(loaded_ids & test_ids, set())
-        self.assertEqual(set(scores_by_model.keys()), {"fold_prior", "tfidf", "logistic"})
+        for source, expected_models in (
+            ("natural-title", {"fold_prior", "tfidf", "logistic"}),
+            ("natural-issue", {"fold_prior", "tfidf", "logistic"}),
+            ("natural-file", {"text_score", "predicted_overlap", "blend_equal"}),
+        ):
+            with self.subTest(source=source):
+                records, scores_by_model, _ = simulate_scheduling.load_natural_results(source)
+                loaded_ids = {r["instance_id"] for r in records}
+                self.assertTrue(loaded_ids)
+                self.assertTrue(loaded_ids.issubset(dev_ids))
+                self.assertEqual(loaded_ids & test_ids, set())
+                self.assertEqual(set(scores_by_model.keys()), expected_models)
 
-    def test_sealed_split_requires_explicit_acknowledgment(self):
-        proc = subprocess.run(
-            [sys.executable, str(ROOT / "scripts" / "simulate_scheduling.py"), "--split", "test"],
-            capture_output=True,
-            text=True,
+    def test_non_dev_natural_selector_fails_before_loading_manifest(self):
+        missing_manifest = ROOT / "does-not-exist.json"
+        with patch.object(simulate_scheduling, "SEALED_PATH", missing_manifest):
+            with self.assertRaisesRegex(ValueError, "support only split='dev'"):
+                simulate_scheduling.load_natural_results("natural-title", split="test")
+            with self.assertRaisesRegex(ValueError, "support only split='dev'"):
+                simulate_scheduling.load_natural_results("natural-title", split="all")
+
+    def test_natural_caveat_marks_cached_scores_as_historical(self):
+        caveat = " ".join(simulate_scheduling._caveats_for_source("natural-title"))
+        self.assertIn("historical", caveat)
+        self.assertIn("development-fit", caveat)
+        self.assertIn("select predictors", caveat)
+        self.assertNotIn("development-fit", " ".join(simulate_scheduling._caveats_for_source("synthetic")))
+
+    def test_production_loader_rejects_a_self_consistent_alternate_manifest(self):
+        _, manifest = _make_synthetic_manifest()
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest_path = Path(tmp) / "synthetic-manifest.json"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            with patch.object(simulate_scheduling, "SEALED_PATH", manifest_path):
+                with self.assertRaisesRegex(sealed.SealedSplitError, "canonical frozen manifest"):
+                    simulate_scheduling._load_canonical_manifest()
+
+    def test_membership_is_verified_before_poison_labels_or_scores_are_read(self):
+        fixture_rows, manifest = _make_synthetic_manifest()
+        dev, test = fixture_rows
+        poison_test = _PoisonRow({
+            "instance_id": test["instance_id"],
+            "repo": test["repo"],
+            "label": "poison-label",
+            "fixture_score": "poison-score",
+        })
+        records, scores = simulate_scheduling._records_and_scores(
+            [dict(dev, fixture_score="0.75"), poison_test],
+            manifest,
+            (("fixture", "fixture_score"),),
         )
-        self.assertNotEqual(proc.returncode, 0)
-        self.assertIn("--include-sealed", proc.stderr)
+        self.assertEqual([row["instance_id"] for row in records], [dev["instance_id"]])
+        self.assertEqual(scores, {"fixture": [0.75]})
+
+        unmapped = _PoisonRow({
+            "instance_id": "not-in-manifest",
+            "repo": dev["repo"],
+            "label": "poison-label",
+            "fixture_score": "poison-score",
+        })
+        with self.assertRaisesRegex(sealed.SealedSplitError, "not in the frozen manifest"):
+            simulate_scheduling._records_and_scores(
+                [dict(dev, fixture_score="0.75"), dict(test), unmapped],
+                manifest,
+                (("fixture", "fixture_score"),),
+            )
+
+    def test_duplicate_and_wrong_side_membership_are_rejected(self):
+        fixture_rows, manifest = _make_synthetic_manifest()
+        dev, test = fixture_rows
+        with self.assertRaisesRegex(sealed.SealedSplitError, "duplicate instance_id"):
+            simulate_scheduling._verified_dev_rows([dict(dev), dict(dev)], manifest)
+
+        wrong_side = dict(dev, repo=test["repo"])
+        with self.assertRaisesRegex(sealed.SealedSplitError, "wrong side"):
+            simulate_scheduling._verified_dev_rows([wrong_side, dict(test)], manifest)
+
+        unlisted_repo = next(
+            f"fixture/unlisted-{i}"
+            for i in range(10000)
+            if sealed.side(f"fixture/unlisted-{i}") == "dev"
+            and f"fixture/unlisted-{i}" != dev["repo"]
+        )
+        wrong_repo = dict(dev, repo=unlisted_repo)
+        with self.assertRaisesRegex(sealed.SealedSplitError, "not on the frozen repository list"):
+            simulate_scheduling._verified_dev_rows([wrong_repo, dict(test)], manifest)
+
+    def test_removed_sealed_cli_options_fail_before_running_simulation(self):
+        for option in (("--split", "test"), ("--split", "all"), ("--include-sealed",)):
+            stderr = io.StringIO()
+            with self.subTest(option=option), redirect_stderr(stderr):
+                with self.assertRaises(SystemExit) as raised:
+                    simulate_scheduling.main(["--source", "synthetic", *option])
+            self.assertEqual(raised.exception.code, 2)
+            self.assertIn("unrecognized arguments", stderr.getvalue())
+
+    def test_invalid_numeric_cli_arguments_are_reported_without_tracebacks(self):
+        for args, message in (
+            (("--budgets", "nan"), "--budgets values must be finite"),
+            (("--budgets", "-0.1"), "--budgets values must be finite"),
+            (("--rework-penalty", "inf"), "--rework-penalty must be a finite"),
+            (("--rework-penalty", "-1"), "--rework-penalty must be a finite"),
+        ):
+            stderr = io.StringIO()
+            with self.subTest(args=args), redirect_stderr(stderr):
+                with self.assertRaises(SystemExit) as raised:
+                    simulate_scheduling.main(["--source", "synthetic", *args])
+            self.assertEqual(raised.exception.code, 2)
+            self.assertIn(message, stderr.getvalue())
+            self.assertNotIn("Traceback", stderr.getvalue())
 
     def test_synthetic_cli_writes_valid_json_and_markdown(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -173,6 +302,14 @@ class TestSimulateSchedulingCLI(unittest.TestCase):
             md = out_md.read_text(encoding="utf-8")
             self.assertIn("Frozen-Label Scheduling Simulation", md)
             self.assertIn("strong_signal", md)
+
+    def test_synthetic_cli_uses_library_default_penalty(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out_json = Path(tmp) / "sim.json"
+            with redirect_stderr(io.StringIO()), redirect_stdout(io.StringIO()):
+                simulate_scheduling.main(["--source", "synthetic", "--json", str(out_json)])
+            payload = json.loads(out_json.read_text(encoding="utf-8"))
+            self.assertEqual(payload["rework_penalty"], scheduler.DEFAULT_REWORK_PENALTY)
 
 
 if __name__ == "__main__":

@@ -3,8 +3,9 @@
 Compares unrestricted parallelism, conservative serialization, random gating,
 and risk-ranked gating across models and serialization budgets.
 
-By default, natural-cohort runs filter strictly to the development split in
-data/natural-cohort-2026-11/sealed-split.json so sealed test pairs stay untouched.
+Natural-cohort runs verify all source pair and repository identities against the
+canonical frozen manifest before reading labels or scores. They score development
+labels only.
 """
 from __future__ import annotations
 
@@ -18,18 +19,24 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from evaltools.scheduler import DEFAULT_BUDGETS, compare_schedulers 
+from evaltools import sealed
+from evaltools.scheduler import DEFAULT_BUDGETS, DEFAULT_REWORK_PENALTY, compare_schedulers
 from evaltools.schema import normalize_label
 from evaltools.synthetic import make_synthetic_records, make_synthetic_scores
 
 NATURAL_DIR = ROOT / "data" / "natural-cohort-2026-11"
 SEALED_PATH = NATURAL_DIR / "sealed-split.json"
+CANONICAL_MANIFEST_SHA256 = "d1461ad2ddce4fddc3173dd3ded10b3ff9de9465c6ff5043e787ba33a5fd6a47"
 
-CAVEATS = (
+SIMULATION_CAVEATS = (
     "Frozen-label simulation holds patches, conflict outcomes, and task durations fixed.",
     "Pairwise latency models unit tasks (parallel time = 1.0, serial time = 2.0) unless custom durations are provided.",
     "Serializing a conflicting pair assumes the conflict would be avoided; causal live-agent effects are not tested.",
-    "Natural-cohort PR titles are written after coding starts and serve as a retrospective proxy.",
+)
+NATURAL_SCORE_CAVEAT = (
+    "Cached natural-cohort scores and figures are descriptive historical simulations computed before the freeze. "
+    "Their cohort-wide cross-validation fits may use rows now assigned to the sealed side. Cached title features "
+    "use PR titles written after coding began. Do not call these scores development-fit or use them to select predictors."
 )
 
 
@@ -49,74 +56,102 @@ def _fmt(val: float | None, pct: bool = False) -> str:
     return f"{val * 100:5.1f}%" if pct else f"{val:6.3f}"
 
 
-def _filter_by_split(
-    records: list[dict[str, Any]],
-    scores_by_model: dict[str, list[float]],
-    split: str,
-    sealed_path: Path,
+def _load_canonical_manifest() -> dict[str, Any]:
+    """Load and authenticate the one frozen manifest used by natural runs."""
+    manifest = json.loads(SEALED_PATH.read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict):
+        raise ValueError("the frozen split manifest must be a JSON object")
+    sealed.verify_manifest(manifest)
+    if manifest["manifest_sha256"] != CANONICAL_MANIFEST_SHA256:
+        raise sealed.SealedSplitError("natural simulation requires the canonical frozen manifest")
+    return manifest
+
+
+def _verified_dev_rows(
+    rows: list[dict[str, Any]], manifest: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Verify every raw pair identity before returning development source rows.
+
+    Production calls this only with `_load_canonical_manifest()`'s result.
+    Tests may use a small synthetic manifest at this private validation seam.
+    """
+    identities = []
+    for index, row in enumerate(rows):
+        if not isinstance(row, dict):
+            raise sealed.SealedSplitError(f"source row {index} must be an object")
+        instance_id = row.get("instance_id")
+        repo = row.get("repo")
+        if not isinstance(instance_id, str) or not instance_id:
+            raise sealed.SealedSplitError(f"source row {index} has an invalid instance_id")
+        if not isinstance(repo, str) or not repo.strip():
+            raise sealed.SealedSplitError(f"source row {index} has an invalid repo")
+        identities.append({"instance_id": instance_id, "repo": repo, "label": None})
+
+    dev_rows, _ = sealed.split_rows(manifest, identities)
+    dev_ids = {row["instance_id"] for row in dev_rows}
+    return [row for row in rows if row["instance_id"] in dev_ids]
+
+
+def _records_and_scores(
+    rows: list[dict[str, Any]],
+    manifest: dict[str, Any],
+    score_fields: tuple[tuple[str, str], ...],
 ) -> tuple[list[dict[str, Any]], dict[str, list[float]]]:
-    if split == "all":
-        return records, scores_by_model
-    manifest = json.loads(sealed_path.read_text(encoding="utf-8"))
-    allowed = set(manifest["dev_ids"] if split == "dev" else manifest["test_ids"])
-    keep = [i for i, rec in enumerate(records) if rec["instance_id"] in allowed]
-    if not keep:
-        raise ValueError(f"no records matched split={split!r} in {sealed_path}")
-    filtered_records = [records[i] for i in keep]
-    filtered_scores = {
-        name: [vals[i] for i in keep]
-        for name, vals in scores_by_model.items()
+    """Verify all raw memberships before reading labels or converting scores."""
+    dev_rows = _verified_dev_rows(rows, manifest)
+    records = [
+        {
+            "instance_id": row["instance_id"],
+            "repo": row["repo"],
+            "label": normalize_label(row["label"]),
+        }
+        for row in dev_rows
+    ]
+    scores_by_model = {
+        model_name: [float(row[field]) for row in dev_rows]
+        for model_name, field in score_fields
     }
-    return filtered_records, filtered_scores
+    return records, scores_by_model
 
 
 def load_natural_results(
     source: str,
     *,
     split: str = "dev",
-    natural_dir: Path = NATURAL_DIR,
-    sealed_path: Path = SEALED_PATH,
 ) -> tuple[list[dict[str, Any]], dict[str, list[float]], str]:
-    """Load public per-pair scores from data/natural-cohort-2026-11/."""
+    """Load cached natural scores for verified development pairs only."""
+    if split != "dev":
+        raise ValueError("natural scheduling simulations support only split='dev'")
+    if source not in ("natural-title", "natural-issue", "natural-file"):
+        raise ValueError(f"unknown natural source: {source!r}")
+    manifest = _load_canonical_manifest()
+
     if source in ("natural-title", "natural-issue"):
         filename = "results-title.json" if source == "natural-title" else "results-issue_title.json"
-        payload = json.loads((natural_dir / filename).read_text(encoding="utf-8"))
+        payload = json.loads((NATURAL_DIR / filename).read_text(encoding="utf-8"))
         rows = payload["scores"]
-        records = [
-            {
-                "instance_id": str(row["instance_id"]),
-                "repo": str(row["repo"]),
-                "label": normalize_label(row["label"]),
-            }
-            for row in rows
-        ]
-        scores_by_model = {
-            model_name: [float(row[model_name]) for row in rows]
-            for model_name in ("fold_prior", "tfidf", "logistic")
-        }
-        desc = f"{source} ({filename}, split={split})"
+        score_fields = tuple((name, name) for name in ("fold_prior", "tfidf", "logistic"))
     elif source == "natural-file":
-        payload = json.loads((natural_dir / "file-predictor.json").read_text(encoding="utf-8"))
+        filename = "file-predictor.json"
+        payload = json.loads((NATURAL_DIR / filename).read_text(encoding="utf-8"))
         rows = payload["per_pair"]
-        records = [
-            {
-                "instance_id": str(row["instance_id"]),
-                "repo": str(row["repo"]),
-                "label": normalize_label(row["label"]),
-            }
-            for row in rows
-        ]
-        scores_by_model = {
-            "text_score": [float(row["text_score"]) for row in rows],
-            "predicted_overlap": [float(row["predicted_overlap"]) for row in rows],
-            "blend_equal": [float(row["blend_equal"]) for row in rows],
-        }
-        desc = f"natural-file (file-predictor.json, split={split})"
-    else:
-        raise ValueError(f"unknown natural source: {source!r}")
-
-    records, scores_by_model = _filter_by_split(records, scores_by_model, split, sealed_path)
+        score_fields = (
+            ("text_score", "text_score"),
+            ("predicted_overlap", "predicted_overlap"),
+            ("blend_equal", "blend_equal"),
+        )
+    if not isinstance(rows, list):
+        raise ValueError(f"{filename} must contain a list of source rows")
+    records, scores_by_model = _records_and_scores(rows, manifest, score_fields)
+    desc = f"{source} ({filename}, labels restricted to frozen development ids)"
     return records, scores_by_model, desc
+
+
+def _caveats_for_source(source: str) -> list[str]:
+    caveats = list(SIMULATION_CAVEATS)
+    if source.startswith("natural-"):
+        caveats.append(NATURAL_SCORE_CAVEAT)
+    return caveats
 
 
 def load_synthetic_results(seed: int = 0) -> tuple[list[dict[str, Any]], dict[str, list[float]], str]:
@@ -187,7 +222,7 @@ def format_markdown(report: dict[str, Any], source_desc: str) -> str:
             f"{_fmt(b['concurrency_rate'], True)} | {_fmt(b['conflicts_avoided_rate'], True)} | "
             f"{_fmt(b['missed_conflict_rate'], True)} | {_fmt(b['parallel_conflict_rate'], True)} | "
             f"{_fmt(b['added_delay_mean'])} | {_fmt(b['effective_time_mean'])} | "
-            f"{b['effective_time_delta_vs_parallel']:+.3f} | {_fmt(b['breakeven_rework_penalty'])} | — |"
+            f"{b['effective_time_delta_vs_parallel']:+.3f} | {_fmt(b['breakeven_rework_penalty'])} | n/a |"
         )
     for model_name, rows in report["models"].items():
         for row in rows:
@@ -199,7 +234,7 @@ def format_markdown(report: dict[str, Any], source_desc: str) -> str:
                 f"{_fmt(row['added_delay_mean'])} | {_fmt(row['effective_time_mean'])} | "
                 f"{row['effective_time_delta_vs_parallel']:+.3f} | {_fmt(row['breakeven_rework_penalty'])} | {_fmt(rand['conflicts_avoided_rate'], True)} |"
             )
-    lines.extend(["", "## Caveats", *[f"- {c}" for c in CAVEATS], ""])
+    lines.extend(["", "## Caveats", *[f"- {c}" for c in report["caveats"]], ""])
     return "\n".join(lines)
 
 
@@ -241,17 +276,6 @@ def main(argv: list[str] | None = None) -> None:
         help="score source to simulate (default: natural-title)",
     )
     parser.add_argument(
-        "--split",
-        choices=("dev", "test", "all"),
-        default="dev",
-        help="split filter for natural sources; defaults to dev so sealed test stays untouched",
-    )
-    parser.add_argument(
-        "--include-sealed",
-        action="store_true",
-        help="required acknowledgment when --split is test or all",
-    )
-    parser.add_argument(
         "--budgets",
         type=float,
         nargs="+",
@@ -261,21 +285,23 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--rework-penalty",
         type=float,
-        default=2.0,
-        help="extra time cost incurred when a parallel pair actually conflicts (default: 2.0)",
+        default=DEFAULT_REWORK_PENALTY,
+        help=f"extra time cost incurred when a parallel pair actually conflicts (default: {DEFAULT_REWORK_PENALTY:g})",
     )
     parser.add_argument("--json", type=Path, default=None, help="optional path to write JSON results")
     parser.add_argument("--markdown", type=Path, default=None, help="optional path to write Markdown report")
     parser.add_argument("--plot", type=Path, default=None, help="optional path to save tradeoff PNG plot")
     args = parser.parse_args(argv)
 
-    if args.source != "synthetic" and args.split in ("test", "all") and not args.include_sealed:
-        parser.error("--split test or --split all touches sealed test IDs; pass --include-sealed explicitly if intended")
+    if any(not math.isfinite(budget) or not 0.0 <= budget <= 1.0 for budget in args.budgets):
+        parser.error("--budgets values must be finite numbers in [0, 1]")
+    if not math.isfinite(args.rework_penalty) or args.rework_penalty < 0.0:
+        parser.error("--rework-penalty must be a finite non-negative number")
 
     if args.source == "synthetic":
         records, scores_by_model, source_desc = load_synthetic_results()
     else:
-        records, scores_by_model, source_desc = load_natural_results(args.source, split=args.split)
+        records, scores_by_model, source_desc = load_natural_results(args.source)
 
     report = compare_schedulers(
         records,
@@ -284,7 +310,7 @@ def main(argv: list[str] | None = None) -> None:
         rework_penalty=args.rework_penalty,
     )
     report["source"] = source_desc
-    report["caveats"] = list(CAVEATS)
+    report["caveats"] = _caveats_for_source(args.source)
 
     print(f"Source: {source_desc}")
     print(format_summary_table(report))

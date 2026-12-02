@@ -19,6 +19,7 @@ from .schema import align_scores, normalize_label
 
 DEFAULT_BUDGETS = (0.10, 0.20, 0.30, 0.50)
 DEFAULT_THRESHOLDS = (0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80)
+DEFAULT_REWORK_PENALTY = 2.0
 
 
 def _validate_records_and_durations(
@@ -128,7 +129,7 @@ def simulate_schedule(
     threshold: float | None = None,
     target_fraction: float | None = None,
     durations: list[tuple[float, float]] | dict[str, tuple[float, float]] | None = None,
-    rework_penalty: float = 1.0,
+    rework_penalty: float = DEFAULT_REWORK_PENALTY,
 ) -> dict[str, Any]:
     """Compute conflict-avoidance and latency metrics for a fixed serialization mask."""
     labels, dur_pairs = _validate_records_and_durations(records, durations)
@@ -216,7 +217,7 @@ def simulate_baselines(
     records: list[dict[str, Any]],
     *,
     durations: list[tuple[float, float]] | dict[str, tuple[float, float]] | None = None,
-    rework_penalty: float = 1.0,
+    rework_penalty: float = DEFAULT_REWORK_PENALTY,
 ) -> dict[str, dict[str, Any]]:
     """Simulate the two non-predictive extremes: unrestricted parallel and full serial."""
     zeros = [0.0] * len(records)
@@ -249,7 +250,7 @@ def random_baseline_expected(
     serialization_rate: float,
     *,
     durations: list[tuple[float, float]] | dict[str, tuple[float, float]] | None = None,
-    rework_penalty: float = 1.0,
+    rework_penalty: float = DEFAULT_REWORK_PENALTY,
 ) -> dict[str, Any]:
     """Exact analytic expectation for randomly serializing `serialization_rate` of pairs."""
     if not math.isfinite(serialization_rate) or serialization_rate < 0.0 or serialization_rate > 1.0:
@@ -299,7 +300,7 @@ def sweep_budgets(
     budgets: tuple[float, ...] | list[float] = DEFAULT_BUDGETS,
     *,
     durations: list[tuple[float, float]] | dict[str, tuple[float, float]] | None = None,
-    rework_penalty: float = 1.0,
+    rework_penalty: float = DEFAULT_REWORK_PENALTY,
 ) -> list[dict[str, Any]]:
     """Simulate gating at each top-fraction serialization budget."""
     aligned = _validate_scores(records, scores)
@@ -332,7 +333,7 @@ def sweep_thresholds(
     thresholds: tuple[float, ...] | list[float] = DEFAULT_THRESHOLDS,
     *,
     durations: list[tuple[float, float]] | dict[str, tuple[float, float]] | None = None,
-    rework_penalty: float = 1.0,
+    rework_penalty: float = DEFAULT_REWORK_PENALTY,
 ) -> list[dict[str, Any]]:
     """Simulate gating at each explicit score threshold."""
     aligned = _validate_scores(records, scores)
@@ -365,7 +366,7 @@ def compare_schedulers(
     *,
     budgets: tuple[float, ...] | list[float] = DEFAULT_BUDGETS,
     durations: list[tuple[float, float]] | dict[str, tuple[float, float]] | None = None,
-    rework_penalty: float = 1.0,
+    rework_penalty: float = DEFAULT_REWORK_PENALTY,
 ) -> dict[str, Any]:
     """Compare non-predictive policies and multiple risk predictors on identical records."""
     if not scores_by_model:
