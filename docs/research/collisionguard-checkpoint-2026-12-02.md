@@ -43,7 +43,7 @@ The 60-pair, 9-conflict strict issue-timing subset is a sensitivity cohort. It i
 
 This study used its own 90-pair strict development cohort in 89 repositories, with 15 conflicts and prevalence 0.167. The history logistic had AP 0.139 (95% repository interval 0.082 to 0.252), AUC 0.356, and AP minus prevalence -0.027 (-0.056 to +0.059). At top 20%, it captured 3 of 15 conflicts (precision 0.167, recall 0.200). Task-text cosine, the strongest fixed comparator by pooled AP, had AP 0.220 (0.127 to 0.399) and top-20% precision/recall 0.278/0.333. History logistic minus task cosine AP was -0.080 (paired interval -0.217 to -0.011). Against the matched lexical logistic without history, the difference was -0.006 (-0.036 to +0.018).
 
-The matched comparison places the history logistic 0.006 AP below the lexical logistic (paired interval -0.036 to +0.018). Fixed history overlap was above prevalence by point estimate, but its AP-minus-prevalence interval included zero and its pooled AP was below task cosine. This cohort is separate from the 60-pair strict sensitivity subset above.
+Fixed history overlap was above prevalence by point estimate, but its AP-minus-prevalence interval included zero and its pooled AP was below task cosine. This cohort is separate from the 60-pair strict sensitivity subset above.
 
 ### Shortlist preflight and exact-start slice
 
@@ -55,7 +55,7 @@ Comparators include constant prevalence, lexical or task-text cosine, top-five p
 
 ## Runtime scope
 
-The first trained model's cold p95, 11.9 seconds, came from a 20-pair sample and includes archive hashing, extraction, and indexing. Its warm end-to-end p95 was 0.092 seconds on an already indexed base. The feature-only p95 of 0.0044 seconds covers scoring with precomputed features.
+The first trained model's cold p95, 11.9 seconds, came from a 20-pair sample and includes archive hashing, extraction, and indexing. Its warm end-to-end p95 was 0.092 seconds on an already indexed base. The precomputed-feature scoring p95 of 0.0044 seconds covers scoring with precomputed features.
 
 The semantic run's fresh-index p95 was 3.985 seconds on a 20-pair strict-subset timing sample, with a 13.410-second maximum. It includes archive hashing, extraction, indexing, feature generation, and both dense scores. Warm end-to-end p95 on already indexed snapshots was 0.202 seconds. The operating-system file cache may have been warm during fresh-index timing. These are separate local measurements with different scopes.
 
@@ -63,14 +63,15 @@ The semantic run's fresh-index p95 was 3.985 seconds on a 20-pair strict-subset 
 
 The formal natural holdout remains unopened by the canonical scoring runs and has no reported result here. A reviewer once exercised the cached all-cohort simulation and discarded its output. The v0.2 historical feature design had also seen the eventual holdout rows before the freeze. Keep those prior exposures on record; neither the cached output nor the v0.2 design supports an untouched confirmatory claim.
 
-Two provisional prospective pairs remain readiness records only. This checkpoint contains no dispatch-time capture, co-active interval, replay outcome, or prediction score for them. Planner work and dataset scouting remain pending.
+Two provisional prospective pairs remain readiness records only. This checkpoint contains no dispatch-time capture, co-active interval, replay outcome, or prediction score for them. Metadata scouting preflight succeeded: 10,748 candidate tasks were disjoint from the natural cohort, and six sample trees were verified. The 96-task private acquisition and planner work remain pending.
 
 ## Safe local inference
 
-The sanitized learned artifact is available at source revision `139e50928` as `models/collisionguard-prestart-dev-v1.joblib`, SHA-256 `365c3ca820c883f6a869e3e64a12ef1ec77df648333ae3bf0bc1515aa05baca9`. It stores fitted weights and coarse score quantiles. It contains no task text, pair IDs, repository names, labels, or per-example out-of-fold scores. Use the code and artifact from that revision. Scoring reads the model, two supplied task-text files, and a local base checkout; it invokes no training-data loader:
+The sanitized learned artifact is available at source revision `139e50928` as `models/collisionguard-prestart-dev-v1.joblib`, SHA-256 `365c3ca820c883f6a869e3e64a12ef1ec77df648333ae3bf0bc1515aa05baca9`. It stores fitted weights and coarse score quantiles. It contains no task text, pair IDs, repository names, labels, or per-example out-of-fold scores. Use the code and artifact from that revision. Run the inference command from the standalone safe research checkout at `139e50928` with the project's locked environment; the script and artifact are not present on main. Scoring reads the model, two supplied task-text files, and a local base checkout; it invokes no training-data loader:
 
 ```sh
-python scripts/prestart_learned_experiment.py score \
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 \
+  .venv/bin/python scripts/prestart_learned_experiment.py score \
   --model models/collisionguard-prestart-dev-v1.joblib \
   --text-a task-a.txt --text-b task-b.txt --repo /path/to/base
 ```
