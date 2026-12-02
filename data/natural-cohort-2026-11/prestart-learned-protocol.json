@@ -1,0 +1,178 @@
+{
+  "artifact": {
+    "entry_point": "python -m collisionguard.prestart_learned score --model PATH --task-a PATH --task-b PATH --repo PATH",
+    "experiment_command": "python scripts/prestart_learned_experiment.py experiment --out data/natural-cohort-2026-11/prestart-learned-experiment.json",
+    "path": "models/collisionguard-prestart-dev-v1.joblib",
+    "privacy": "hashing text representation stores no vocabulary; artifact holds numeric idf, coefficients, scaler, OOF scores and aggregate metadata only",
+    "smoke_command": "python scripts/prestart_learned_experiment.py smoke",
+    "train_command": "python scripts/prestart_learned_experiment.py train --out models/collisionguard-prestart-dev-v1.joblib"
+  },
+  "base_commit": "b7744e434e1c14731f7693f898c782e730a9c2c4",
+  "candidates": {
+    "bounded_boosting": "HistGradientBoosting depth 2, 100 iterations, learning rate 0.05, min leaf 8, L2 1.0, 32 bins, seed 0, on the dense scalars",
+    "constant": "training-fold prevalence",
+    "fixed_blend": "0.5 * text_tfidf_cosine + 0.5 * top-5 weighted path overlap, fixed before results",
+    "pair_text_logistic": "class-balanced L2 logistic C=0.1 on the hashed symmetric pair-text block only",
+    "path_logistic": "class-balanced L2 logistic C=0.1 on the 22 standardized dense localization scalars only",
+    "path_overlap": "fixed top-5 weighted path overlap from the base snapshot, no fitted text model",
+    "primary_plus_agent": "primary features plus agent pair and same-agent indicators, ablation only",
+    "primary_plus_repo_metadata": "primary features plus language and log snapshot file count, secondary ablation only",
+    "primary_text_path_logistic": "class-balanced L2 logistic C=0.1 on the hashed pair-text block plus the 22 standardized dense localization scalars",
+    "text_tfidf_cosine": "fold-local hashed word TF-IDF cosine of the two issue texts",
+    "v02_dev_refit": "actual src/collisionguard.model fit (class-balanced logistic C=0.5 + 800-tree ExtraTrees) on collisionguard.features.pair_features(issue text, language, snapshot file count, agent identity)"
+  },
+  "cohort": {
+    "coverage": {
+      "dev_pairs": 526,
+      "dev_with_ready_snapshot": 333,
+      "main_of_dev": 0.1711,
+      "main_of_dev_issue_text_pairs": 0.625
+    },
+    "eligibility": "dev IDs, ready staged snapshot, both linked issue titles nonempty, distinct normalized task text, one pair per repository; no label used",
+    "main": {
+      "conflicts": 15,
+      "cross_stratum": 2,
+      "pairs": 90,
+      "prevalence": 0.16666666666666666,
+      "repositories": 90,
+      "same_stratum": 88
+    },
+    "strict_sensitivity": {
+      "conflicts": 9,
+      "pairs": 60,
+      "prevalence": 0.15,
+      "repositories": 60,
+      "rule": "both issue creation timestamps precede the earlier of the two PR creation timestamps"
+    },
+    "support_statement": "15 conflicts in 90 positive-repository planes is below the 25-conflict / 20-positive-repository confident-claim gate; this run is development selection only",
+    "text_only_auxiliary": {
+      "conflicts": 26,
+      "pairs": 144,
+      "prevalence": 0.18055555555555555,
+      "repositories": 143,
+      "rule": "dev IDs with both issue titles nonempty and distinct normalized task text, no snapshot requirement"
+    },
+    "text_only_strict_auxiliary": {
+      "conflicts": 16,
+      "pairs": 95,
+      "prevalence": 0.16842105263157894,
+      "repositories": 94
+    }
+  },
+  "created_utc": "2026-12-01T17:40:00Z",
+  "evidence_scope": {
+    "note": "issue text is created before coding but may have changed; snapshots are normalized retrospective base archives",
+    "pre_dispatch": false,
+    "retrospective": true,
+    "untouched": false
+  },
+  "features": {
+    "bounds": {
+      "archive_bytes": 2147483648,
+      "expanded_bytes": 134217728,
+      "file_bytes": 262144,
+      "files": 50000,
+      "task_chars": 20000
+    },
+    "dense": [
+      "shared_top1",
+      "shared_top3_share",
+      "shared_top5_share",
+      "topk_weighted_overlap",
+      "top5_jaccard",
+      "candidate_jaccard",
+      "best_shared_rank_inverse",
+      "shared_dir_share",
+      "deepest_shared_dir_depth",
+      "log_explicit_a",
+      "log_explicit_b",
+      "explicit_shared",
+      "explicit_cross_hit",
+      "localization_confidence",
+      "localization_margin",
+      "text_word_cosine",
+      "text_jaccard",
+      "text_containment",
+      "length_ratio",
+      "log_length",
+      "text_x_overlap",
+      "explicit_shared_x_text"
+    ],
+    "explicit_paths": "backticked or slash/dot file-like mentions normalized casefold and resolved by exact or path-suffix match against the snapshot",
+    "localizer": "fixed lexical ranker, weights content 0.60 / path 0.25 / symbol 0.15, top_k=5, candidate cap 20",
+    "text": "word 1-2 grams, HashingVectorizer n_features=262144 alternate_sign=False, sublinear TF-IDF fit fold-locally; symmetric pair block [a+b, a*b, |a-b|]"
+  },
+  "folds": {
+    "fallback": "if any training fold lacks both classes, StratifiedGroupKFold(5, shuffle=True, random_state=0) is used unchanged for every candidate",
+    "fold_local": "text hashing idf, dense scaling, and every fitted estimator see training rows only",
+    "purge": "repeated task, task pair, family and repository identities are asserted disjoint; a shared normalized issue title is also checked",
+    "scheme": "repository-grouped 5-fold via evaltools.splits.group_kfold",
+    "seed": 0,
+    "snapshot_index": "label-free and built from the frozen base snapshot before labels are attached to scores"
+  },
+  "gates": {
+    "confident_claim": {
+      "ap_minus_prevalence_interval_above_zero": true,
+      "held_out_ap_gain": 0.03,
+      "minimum_conflicts": 25,
+      "minimum_positive_repositories": 20,
+      "paired_cluster_interval_above_zero": true
+    },
+    "decision_rule": "no post-result tuning; negative results are reported; cohort support below the confident-claim gate is stated explicitly",
+    "operational_checkpoint": {
+      "report_counts_recall_precision": true,
+      "serialization_budget": 0.2,
+      "target_conflict_recall": 0.3
+    },
+    "practical": {
+      "api_spend": 0.0,
+      "cold_p95_seconds": 15.0,
+      "scoring_coverage": 0.9,
+      "warm_p95_seconds": 1.0,
+      "workers": 1
+    },
+    "role": "reporting requirements fixed by the coordinator before outcomes; dev is selection only"
+  },
+  "guard": {
+    "agent_metadata": "absent from the primary model; one ablation only when genuinely available; within-stratum report",
+    "allowed_ids": "canonical sealed dev_ids only",
+    "label_join": "after dev-id filter and after feature extraction; any sealed/test id raises before a label exists",
+    "output_granularity": "aggregate only; no pair IDs, repositories, task text, paths, or per-row scores",
+    "sealed_label_read": false,
+    "sealed_scoring": false,
+    "selection_uses_labels": false
+  },
+  "inputs": {
+    "private_table_body_sha256": "80b93e885be6c4252e47ec38f3cda07e2fe9a2820e88f765886f3e6a91441b19",
+    "private_table_path": "data/private/research/natural-cohort-2026-11/table.json",
+    "private_table_sha256": "f18c581b6dc905a4ade6576ee564ef03ebe610fba1eb54b8f527892cdba574dc",
+    "sealed_manifest_sha256": "d1461ad2ddce4fddc3173dd3ded10b3ff9de9465c6ff5043e787ba33a5fd6a47",
+    "sealed_split_path": "data/natural-cohort-2026-11/sealed-split.json",
+    "sealed_split_sha256": "ac0cf887ab45846d3dcdfdc36feb8a2845de7af557fb3ae52fa2f1b287965cda",
+    "snapshot_root": "data/private/research/natural-cohort-2026-11/offline-sol-source/20261130T030953Z/source-staging-cache/snapshots",
+    "stage_manifest_path": "data/private/research/natural-cohort-2026-11/offline-sol-source/20261130T030953Z/stage-manifest.json",
+    "stage_manifest_payload_sha256": "4c88a8335875713c3a2f29eaffc2e87bf8f3bdcf7044957c06db4cadc649681a",
+    "stage_manifest_sha256": "bd19b42ede09b3e6571e2fea34958323b408ef4a2728862e643971014424068b"
+  },
+  "metrics": {
+    "budget": "top 20 percent serialization budget with tie-aware expected capture; report conflicts flagged, recall, precision and paired difference against the strongest comparator",
+    "coverage": "scored rows over main, over dev with issue text, and over all dev pairs",
+    "efficiency": "CPU one process, one BLAS thread, cold and warm p50/p95, feature and fit seconds, peak RSS, local-cost only",
+    "primary": "average precision, prevalence, ROC AUC, AP minus prevalence",
+    "subgroups": "within same-agent stratum; cross stratum (n=4) reported as not viable",
+    "tail": "top 10 percent and top 20 percent tie-aware precision and recall",
+    "uncertainty": "repository-cluster paired bootstrap, 2000 resamples, seed 20261201"
+  },
+  "owner": "prestart learned-model implementation worker",
+  "protocol_correction": {
+    "before_any_fit": true,
+    "change": "main 94 to 90, strict 64 to 60, text-only auxiliary 149 to 144, text-only strict 100 to 95",
+    "labels_read": "aggregate development counts only; no per-row score was produced and no model was fit",
+    "reason": "the initial count did not apply the already-declared distinct normalized task text rule; four main rows and five text-only rows repeat the same task on both sides",
+    "selection_touched": false
+  },
+  "protocol_sha256": "3c91f3f349bc670a0cac6eebab60ec00562275f115e9753105444746edc7ec8a",
+  "protocol_version": "prestart-learned-dev-1",
+  "scope": "development only; selection and reporting on canonical frozen dev IDs; sealed test never scored",
+  "status": "frozen before any model fit or label join"
+}

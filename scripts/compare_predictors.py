@@ -1,7 +1,7 @@
 """Four-predictor comparison on the natural cohort with a sealed test split.
 
-Predictors, all using only pre-start inputs (PR titles, repository metadata):
-  prevalence  constant score equal to the development conflict rate
+Comparison methods use task text and repository metadata, plus a prevalence baseline:
+  prevalence  one tied development score; sealed scoring uses the training rate
   tfidf       TF-IDF cosine similarity of the two task texts
   logistic    the six-feature logistic regression baseline
   boosting    gradient boosting over the product feature set
@@ -392,10 +392,12 @@ def analyse_dev(dev_rows, test_rows, n_boot=1000, seed=SEED):
         grid.append({"config": config, "average_precision": m.average_precision(y, scores)})
     selected = max(range(len(grid)), key=lambda k: (grid[k]["average_precision"], -k))
 
-    raw = {"prevalence": out_of_fold("prevalence", train_rows, folds),
-           "tfidf": out_of_fold("tfidf", train_rows, folds),
-           "logistic": out_of_fold("logistic", train_rows, folds),
-           "boosting": boosting_oof[selected]}
+    raw_oof = {"tfidf": out_of_fold("tfidf", train_rows, folds),
+               "logistic": out_of_fold("logistic", train_rows, folds),
+               "boosting": boosting_oof[selected]}
+    # A pooled development ranking baseline must tie every row. Fold-specific
+    # training rates would rank validation folds against one another.
+    raw = {"prevalence": [m.prevalence(y)] * len(y), **raw_oof}
     thresholds = {"prevalence": 0.0}  # the constant baseline flags every pair
     for name in ("tfidf", "logistic", "boosting"):
         thresholds[name] = best_f1_threshold(y, raw[name])
@@ -427,7 +429,7 @@ def analyse_dev(dev_rows, test_rows, n_boot=1000, seed=SEED):
         "models": models,
         "paired_ap_differences": paired_ap(records, raw, n_boot, seed),
         "scores": _score_rows(train_rows, records, raw),
-        "_oof": raw,                  # used to fit the sealed-run calibrators
+        "_oof": raw_oof,              # used to fit the sealed-run calibrators
         "_labels": y,
         "_folds": folds,
         "_train_rows": train_rows,    # reused verbatim for the final refit
@@ -584,7 +586,7 @@ def format_markdown(result, title):
             "Brier, log loss and ECE use a Platt calibrator fitted on purged development "
             "out-of-fold scores. The constant-score Brier is "
             f"{_f(result['models']['prevalence'].get('brier_constant'))}.")
-    prevalence_note = ("the training-fold conflict rate" if stage == "dev"
+    prevalence_note = ("the pooled observed development conflict rate" if stage == "dev"
                        else "the full development conflict rate")
     denominator_note = (
         f"Development CV used {result['records']} records after cross-side task purging "

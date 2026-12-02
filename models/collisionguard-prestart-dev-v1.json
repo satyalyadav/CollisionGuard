@@ -1,0 +1,86 @@
+{
+  "artifact": "models/collisionguard-prestart-dev-v1.joblib",
+  "artifact_bytes": 374482,
+  "artifact_sha256": "365c3ca820c883f6a869e3e64a12ef1ec77df648333ae3bf0bc1515aa05baca9",
+  "cohort": {
+    "conflicts": 15,
+    "pairs": 90,
+    "prevalence": 0.16666666666666666,
+    "repositories": 90
+  },
+  "cv_metrics": {
+    "average_precision": 0.14839156452479474,
+    "average_precision_interval": {
+      "high": 0.2833955774607908,
+      "low": 0.08622827056242467,
+      "n_clusters": 90,
+      "n_skipped": 0,
+      "n_valid": 2000,
+      "point": 0.14839156452479474
+    },
+    "cohort": {
+      "conflicts": 15,
+      "pairs": 90,
+      "repositories": 90
+    },
+    "folds": 5,
+    "roc_auc": 0.39911111111111114
+  },
+  "format": "prestart_text_path_logistic_safe_v2",
+  "privacy": "no task text, pair IDs, repository names or labels stored",
+  "protocol_sha256": "3c91f3f349bc670a0cac6eebab60ec00562275f115e9753105444746edc7ec8a",
+  "row_scores_stored": false,
+  "score_quantiles": [
+    {
+      "q": 0.05,
+      "score": 0.1812981798085138
+    },
+    {
+      "q": 0.1,
+      "score": 0.23609303025839976
+    },
+    {
+      "q": 0.2,
+      "score": 0.3028171792155156
+    },
+    {
+      "q": 0.3,
+      "score": 0.3494700965493123
+    },
+    {
+      "q": 0.4,
+      "score": 0.3953844668274794
+    },
+    {
+      "q": 0.5,
+      "score": 0.43659217986800125
+    },
+    {
+      "q": 0.6,
+      "score": 0.47360298576698495
+    },
+    {
+      "q": 0.7,
+      "score": 0.5276287255976579
+    },
+    {
+      "q": 0.8,
+      "score": 0.5884093160974766
+    },
+    {
+      "q": 0.9,
+      "score": 0.6604450190555446
+    },
+    {
+      "q": 0.95,
+      "score": 0.6888396026212087
+    },
+    {
+      "q": 0.99,
+      "score": 0.8279301735821977
+    }
+  ],
+  "source_artifact_sha256": "9819b8f82ccc785bbffbbb6f4554919adcb364ba608f9655a097ea539aa79794",
+  "source_format": "collisionguard-prestart-learned-1",
+  "trusted_joblib_caveat": "This joblib/pickle artifact can execute code during load. Load only artifacts from a source you trust and verify the SHA-256 before use."
+}

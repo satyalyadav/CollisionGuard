@@ -1,0 +1,586 @@
+{
+  "cases": [
+    {
+      "any_effective_pair_base_shared": 1,
+      "any_task_shared": 0,
+      "both_branchpoints_at_pair_base": false,
+      "case": "C1",
+      "conflict_path_in_both_task_diffs": false,
+      "reading": "task-vs-non-task-branch-state",
+      "replay_conflict_paths": 1,
+      "replay_label": "conflict",
+      "source_conflict_paths": 1,
+      "source_label": "conflict",
+      "task_files_a": 2,
+      "task_files_b": 2,
+      "task_only_base": "stage-anchor",
+      "task_only_result": "clean"
+    },
+    {
+      "any_effective_pair_base_shared": 2,
+      "any_task_shared": 1,
+      "both_branchpoints_at_pair_base": false,
+      "case": "C2",
+      "conflict_path_in_both_task_diffs": false,
+      "reading": "task-vs-non-task-branch-state",
+      "replay_conflict_paths": 1,
+      "replay_label": "conflict",
+      "source_conflict_paths": 1,
+      "source_label": "conflict",
+      "task_files_a": 2,
+      "task_files_b": 1,
+      "task_only_base": "stage-anchor",
+      "task_only_result": "clean"
+    },
+    {
+      "any_effective_pair_base_shared": 0,
+      "any_task_shared": 0,
+      "both_branchpoints_at_pair_base": true,
+      "case": "C3",
+      "conflict_path_in_both_task_diffs": false,
+      "reading": "stale-head-false-positive",
+      "replay_conflict_paths": 0,
+      "replay_label": "clean",
+      "source_conflict_paths": 1,
+      "source_label": "conflict",
+      "task_files_a": 2,
+      "task_files_b": 2,
+      "task_only_base": "common-pr-base",
+      "task_only_result": "clean"
+    },
+    {
+      "any_effective_pair_base_shared": 3,
+      "any_task_shared": 0,
+      "both_branchpoints_at_pair_base": false,
+      "case": "C4",
+      "conflict_path_in_both_task_diffs": false,
+      "reading": "path-migration-no-common-base",
+      "replay_conflict_paths": 5,
+      "replay_label": "conflict",
+      "source_conflict_paths": 5,
+      "source_label": "conflict",
+      "task_files_a": 7,
+      "task_files_b": 2,
+      "task_only_base": null,
+      "task_only_result": "not-applicable"
+    },
+    {
+      "any_effective_pair_base_shared": 1,
+      "any_task_shared": 0,
+      "both_branchpoints_at_pair_base": false,
+      "case": "C5",
+      "conflict_path_in_both_task_diffs": false,
+      "reading": "non-task-branch-state-no-common-base",
+      "replay_conflict_paths": 1,
+      "replay_label": "conflict",
+      "source_conflict_paths": 1,
+      "source_label": "conflict",
+      "task_files_a": 5,
+      "task_files_b": 18,
+      "task_only_base": null,
+      "task_only_result": "not-applicable"
+    },
+    {
+      "any_effective_pair_base_shared": 1,
+      "any_task_shared": 1,
+      "both_branchpoints_at_pair_base": false,
+      "case": "C6",
+      "conflict_path_in_both_task_diffs": true,
+      "reading": "sequential-remerge",
+      "replay_conflict_paths": 1,
+      "replay_label": "conflict",
+      "source_conflict_paths": 1,
+      "source_label": "conflict",
+      "task_files_a": 25,
+      "task_files_b": 1,
+      "task_only_base": "pr-a-base",
+      "task_only_result": "clean"
+    },
+    {
+      "any_effective_pair_base_shared": 7,
+      "any_task_shared": 0,
+      "both_branchpoints_at_pair_base": false,
+      "case": "C7",
+      "conflict_path_in_both_task_diffs": false,
+      "reading": "non-task-branch-state-no-common-base",
+      "replay_conflict_paths": 3,
+      "replay_label": "conflict",
+      "source_conflict_paths": 3,
+      "source_label": "conflict",
+      "task_files_a": 9,
+      "task_files_b": 16,
+      "task_only_base": null,
+      "task_only_result": "not-applicable"
+    },
+    {
+      "any_effective_pair_base_shared": 46,
+      "any_task_shared": 1,
+      "both_branchpoints_at_pair_base": false,
+      "case": "C8",
+      "conflict_path_in_both_task_diffs": false,
+      "reading": "task-vs-non-task-branch-state",
+      "replay_conflict_paths": 6,
+      "replay_label": "conflict",
+      "source_conflict_paths": 6,
+      "source_label": "conflict",
+      "task_files_a": 5,
+      "task_files_b": 50,
+      "task_only_base": "pr-b-base",
+      "task_only_result": "clean"
+    },
+    {
+      "any_effective_pair_base_shared": 3,
+      "any_task_shared": 3,
+      "both_branchpoints_at_pair_base": true,
+      "case": "C9",
+      "conflict_path_in_both_task_diffs": true,
+      "reading": "independent-task-task-conflict",
+      "replay_conflict_paths": 1,
+      "replay_label": "conflict",
+      "source_conflict_paths": 1,
+      "source_label": "conflict",
+      "task_files_a": 6,
+      "task_files_b": 8,
+      "task_only_base": "common-base",
+      "task_only_result": "conflict"
+    }
+  ],
+  "cohort": {
+    "both_branchpoints_at_pair_base": 41,
+    "corrected_conflicts": 8,
+    "corrected_prevalence": 0.13333333333333333,
+    "dev_ids": 526,
+    "different_recorded_pr_base": 21,
+    "not_both_branchpoints_at_pair_base": 19,
+    "original_conflicts": 9,
+    "original_prevalence": 0.15,
+    "pairs": 60,
+    "pairs_with_any_force_push": 7,
+    "pairs_with_post_july_2026_force_push": 1,
+    "repositories": 60,
+    "same_recorded_pr_base": 39,
+    "sealed_test_ids": 147
+  },
+  "corrected_metrics": {
+    "cohort": {
+      "conflicts": 8,
+      "pairs": 60,
+      "prevalence": 0.13333333333333333,
+      "repositories": 60
+    },
+    "comparators": {
+      "blend_swerank_lexical": {
+        "corrected_ap": 0.20089285714285712,
+        "corrected_auc": 0.47956730769230765,
+        "corrected_top20": {
+          "expected_positives": 2.0,
+          "pairs": 12,
+          "precision": 0.16666666666666666,
+          "recall": 0.25
+        },
+        "original_ap": 0.20767195767195767,
+        "original_auc": 0.4967320261437908
+      },
+      "fixed_lexical": {
+        "corrected_ap": 0.16696428571428573,
+        "corrected_auc": 0.46634615384615385,
+        "corrected_top20": {
+          "expected_positives": 2.0,
+          "pairs": 12,
+          "precision": 0.16666666666666666,
+          "recall": 0.25
+        },
+        "original_ap": 0.17619047619047618,
+        "original_auc": 0.4455337690631809
+      },
+      "learned_62fit": {
+        "corrected_ap": 0.19890567037625861,
+        "corrected_auc": 0.5396634615384616,
+        "corrected_top20": {
+          "expected_positives": 2.5454545454545454,
+          "pairs": 12,
+          "precision": 0.21212121212121213,
+          "recall": 0.3181818181818182
+        },
+        "original_ap": 0.203711947241359,
+        "original_auc": 0.5315904139433552
+      },
+      "swerank_embed": {
+        "corrected_ap": 0.22619047619047616,
+        "corrected_auc": 0.5396634615384616,
+        "corrected_top20": {
+          "expected_positives": 2.1,
+          "pairs": 12,
+          "precision": 0.17500000000000002,
+          "recall": 0.2625
+        },
+        "original_ap": 0.23677248677248675,
+        "original_auc": 0.5664488017429194
+      }
+    },
+    "note": "C3 source conflict corrected to clean for the current-head artifact; original label preserved",
+    "paired_corrected": {
+      "score_blend_minus_score_fixed_ap": {
+        "high": 0.1875744047619044,
+        "low": -0.012170138888888881,
+        "n_clusters": 60,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.03392857142857139,
+        "share_a_better": 0.753
+      },
+      "score_blend_minus_score_fixed_auc": {
+        "high": 0.11384330357142865,
+        "low": -0.06018797670583389,
+        "n_clusters": 60,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.0132211538461538,
+        "share_a_better": 0.56
+      },
+      "score_embed_minus_score_fixed_ap": {
+        "high": 0.24724750754296193,
+        "low": -0.04208318104288485,
+        "n_clusters": 60,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.05922619047619043,
+        "share_a_better": 0.766
+      },
+      "score_embed_minus_score_fixed_auc": {
+        "high": 0.20179812739395625,
+        "low": -0.018867924528301883,
+        "n_clusters": 60,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.07331730769230771,
+        "share_a_better": 0.917
+      },
+      "score_embed_minus_score_learned_ap": {
+        "high": 0.3048173436041083,
+        "low": -0.1814922073031008,
+        "n_clusters": 60,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.02728480581421755,
+        "share_a_better": 0.559
+      },
+      "score_embed_minus_score_learned_auc": {
+        "high": 0.211634490846081,
+        "low": -0.21930770322031493,
+        "n_clusters": 60,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.0,
+        "share_a_better": 0.508
+      },
+      "score_learned_minus_score_fixed_ap": {
+        "high": 0.2476502267573694,
+        "low": -0.1759571008565369,
+        "n_clusters": 60,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.03194138466197288,
+        "share_a_better": 0.6315
+      },
+      "score_learned_minus_score_fixed_auc": {
+        "high": 0.3473847096299921,
+        "low": -0.18461571497285775,
+        "n_clusters": 60,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.07331730769230771,
+        "share_a_better": 0.688
+      }
+    },
+    "paired_original": {
+      "score_blend_minus_score_fixed_ap": {
+        "high": 0.17857142857142855,
+        "low": -0.013219563687543972,
+        "n_clusters": 60,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.0314814814814815,
+        "share_a_better": 0.7865
+      },
+      "score_blend_minus_score_fixed_auc": {
+        "high": 0.15742102396514157,
+        "low": -0.036178107606679055,
+        "n_clusters": 60,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.05119825708060993,
+        "share_a_better": 0.8345
+      },
+      "score_embed_minus_score_fixed_ap": {
+        "high": 0.23499591503267955,
+        "low": -0.03476101475279105,
+        "n_clusters": 60,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.06058201058201057,
+        "share_a_better": 0.822
+      },
+      "score_embed_minus_score_fixed_auc": {
+        "high": 0.26444515306122435,
+        "low": 0.008613892265370071,
+        "n_clusters": 60,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.12091503267973858,
+        "share_a_better": 0.9825
+      },
+      "score_embed_minus_score_learned_ap": {
+        "high": 0.2735319476706671,
+        "low": -0.14680394526231538,
+        "n_clusters": 60,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.03306053953112775,
+        "share_a_better": 0.61
+      },
+      "score_embed_minus_score_learned_auc": {
+        "high": 0.2374854669431873,
+        "low": -0.17802048611111118,
+        "n_clusters": 60,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.034858387799564294,
+        "share_a_better": 0.6355
+      }
+    }
+  },
+  "generated_at": "2026-12-02",
+  "label_replay": {
+    "disagreement_case": "C3",
+    "fetch_or_tree_errors": 0,
+    "labels_agree": 59,
+    "labels_disagree": 1,
+    "method": "exact base/head fetch; git merge-tree --write-tree --merge-base=<pair_base>",
+    "pairs_replayed": 60,
+    "source_clean_replayed_clean": 51,
+    "source_conflicts_replayed_clean": 1,
+    "source_conflicts_replayed_conflict": 8
+  },
+  "limits": [
+    "post-hoc audit; not confirmatory",
+    "only one verified independent conflict",
+    "source July-2026 heads not recoverable for C3",
+    "task-only diagnostic is not a deployable predictor",
+    "CC-BY-NC-4.0 encoder; training overlap not exhaustively checkable",
+    "no dependency or causal claim"
+  ],
+  "oracle": {
+    "ceiling": {
+      "corrected_clean_with_any_shared": 15,
+      "corrected_conflicts_with_any_shared": 4,
+      "original_clean_with_any_shared": 15,
+      "original_conflicts_with_any_shared": 4
+    },
+    "cohort": {
+      "corrected_conflicts": 8,
+      "corrected_prevalence": 0.1509433962264151,
+      "dropped_empty_changed_files": 7,
+      "original_conflicts": 9,
+      "original_prevalence": 0.16981132075471697,
+      "pairs": 53
+    },
+    "conflict_path_overlap": {
+      "corrected": 2,
+      "denominator_corrected": 8,
+      "denominator_original": 9,
+      "note": "actual conflict path present in both PR-view task diffs; the 4-of-9 any-file count includes two conflicts whose shared file is not the conflict path",
+      "original": 2
+    },
+    "scores": {
+      "score_blend": {
+        "corrected": {
+          "ap": 0.21350628930817608,
+          "auc": 0.47638888888888886
+        },
+        "original": {
+          "ap": 0.2224877707896576,
+          "auc": 0.4949494949494949
+        }
+      },
+      "score_embed": {
+        "corrected": {
+          "ap": 0.23907646474677258,
+          "auc": 0.5361111111111111
+        },
+        "original": {
+          "ap": 0.25223435948361467,
+          "auc": 0.5643939393939394
+        }
+      },
+      "score_fixed": {
+        "corrected": {
+          "ap": 0.19445754716981134,
+          "auc": 0.46111111111111114
+        },
+        "original": {
+          "ap": 0.20429769392033542,
+          "auc": 0.4393939393939394
+        }
+      },
+      "score_learned": {
+        "corrected": {
+          "ap": 0.23129960317460319,
+          "auc": 0.5458333333333334
+        },
+        "original": {
+          "ap": 0.2363095238095238,
+          "auc": 0.5404040404040404
+        }
+      },
+      "score_oracle_add_add": {
+        "corrected": {
+          "ap": 0.1509433962264151,
+          "auc": 0.4888888888888889
+        },
+        "original": {
+          "ap": 0.16981132075471697,
+          "auc": 0.48863636363636365
+        }
+      },
+      "score_oracle_both_modify": {
+        "corrected": {
+          "ap": 0.20047169811320753,
+          "auc": 0.5944444444444443
+        },
+        "original": {
+          "ap": 0.20545073375262052,
+          "auc": 0.5631313131313131
+        }
+      },
+      "score_oracle_churn_shared": {
+        "corrected": {
+          "ap": 0.24060327706057594,
+          "auc": 0.5736111111111111
+        },
+        "original": {
+          "ap": 0.2411232483725036,
+          "auc": 0.5429292929292929
+        }
+      },
+      "score_oracle_file_jaccard": {
+        "corrected": {
+          "ap": 0.2280129777829702,
+          "auc": 0.5736111111111111
+        },
+        "original": {
+          "ap": 0.229931871236854,
+          "auc": 0.5429292929292929
+        }
+      }
+    }
+  },
+  "protocol_checks": {
+    "ap_definition": "non-interpolated average precision",
+    "bootstrap": "repository-grouped percentile, 2000 draws, seed 20261206",
+    "check_tasks": 31,
+    "fit_check_repo_overlap": 0,
+    "fit_tasks": 62,
+    "scores_written_before_labels": true,
+    "sealed_scored": false,
+    "top20": "tie-aware expected positives"
+  },
+  "retrieval": {
+    "dev": {
+      "no_target_sides": 15,
+      "paired_embed_minus_fixed_recall_5": {
+        "high": 0.2356982375830944,
+        "low": 0.1069285416418444,
+        "point": 0.16760719439290866,
+        "share_a_better": 1.0
+      },
+      "recall_at_5": {
+        "embed": 0.37607091321377034,
+        "fixed": 0.20846371882086168,
+        "learned": 0.15242630385487527
+      },
+      "tasks": 105
+    },
+    "external": {
+      "attrition": 0,
+      "learned_recall_at_10": 0.7083717357910906,
+      "learned_recall_at_20": 0.8528929851510497,
+      "missing_files": 3,
+      "paired_embed_minus_fixed_recall_5": {
+        "high": 0.3785125448028673,
+        "low": 0.14299283154121872,
+        "n_clusters": 31,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.2541218637992832,
+        "share_a_better": 1.0
+      },
+      "recall_at_5": {
+        "embed": 0.6169738863287251,
+        "fixed": 0.3628520225294419,
+        "learned": 0.4953405017921147
+      },
+      "repositories": 31,
+      "tasks": 31
+    }
+  },
+  "runtime": {
+    "dev": {
+      "cold_inventory_s": 16.42492151708575,
+      "comparator_per_pair_p50_s": 0.2518371810147073,
+      "comparator_per_pair_p95_s": 3.6032794259954244,
+      "embed_cache_mb": 150,
+      "files": 98262,
+      "one_time_embed_phase_s": 1382,
+      "peak_rss_kb": 1904056,
+      "snapshots": 60,
+      "wall_s": 143.86033234701608,
+      "warm_per_pair_max_s": 8.742443752009422,
+      "warm_per_pair_p50_s": 0.46245569299208,
+      "warm_per_pair_p95_s": 4.141101944987895
+    },
+    "external": {
+      "clone_s": 48.53249472100288,
+      "peak_rss_kb": 1615752,
+      "wall_s": 75.0651418149937
+    },
+    "post_gate_baseline": {
+      "elapsed_s": 162.57982952600287,
+      "fixed_p50_s": 0.15031587250268785,
+      "fixed_p95_s": 2.2157898938145077,
+      "learned_p50_s": 0.5718822659982834,
+      "learned_p95_s": 7.820724943807708,
+      "peak_rss_kb": 289968
+    }
+  },
+  "schema": "collisionguard-strict-cohort-label-audit-v1",
+  "source": {
+    "external_check_protocol_self_sha256": "99ea041b0ac1ac26659ca58f65f97478e6b83bc250d3c56f145f551bd403a335",
+    "oracle_protocol_self_sha256": "7640597d7a3748db0d6a6a45b7aa433981990adcf29f890160479f712b724920",
+    "oracle_rows_sha256": "d7d9ba5fc6cacbcfa27a9bbc3cc10aded2e2b8c3c8e1a9c1cf4fc00de420b081",
+    "prestart_protocol_self_sha256": "064cfaeac3cf0372b5b3265995d0c5274c3d142e47000b96e5e86bd337760e21",
+    "sealed_manifest_sha256": "ac0cf887ab45846d3dcdfdc36feb8a2845de7af557fb3ae52fa2f1b287965cda",
+    "stage_manifest_sha256": "bd19b42ede09b3e6571e2fea34958323b408ef4a2728862e643971014424068b",
+    "swerank_protocol_self_sha256": "c938b911fc2503379b543cb2b6d82155ccb54bf87f05e8851c85083907d95542",
+    "swerank_score_file_sha256": "3d274a41e6b526400aa74f041323b491e06bc4a38cc858bc81ba0bb925eca7dc",
+    "table_sha256": "f18c581b6dc905a4ade6576ee564ef03ebe610fba1eb54b8f527892cdba574dc"
+  },
+  "status": "post-hoc audit; original evidence preserved; not confirmatory",
+  "task_only": {
+    "any_task_file_shared": 4,
+    "conflict_path_in_both_task_diffs": 2,
+    "method": "GitHub PR diff applied to candidate base with git apply --cached --3way; synthetic commit; git merge-tree",
+    "no_common_base_both_patches_apply": 3,
+    "no_common_base_cases": [
+      "C4",
+      "C5",
+      "C7"
+    ],
+    "sequential_remerge_cases": [
+      "C6"
+    ],
+    "task_patch_compatible_clean": 5,
+    "verified_independent_task_task_conflicts": 1,
+    "zero_any_task_file_shared": 5
+  }
+}

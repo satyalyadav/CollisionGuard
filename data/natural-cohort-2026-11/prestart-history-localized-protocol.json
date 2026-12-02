@@ -1,0 +1,119 @@
+{
+  "base_commit": "139e50928",
+  "candidates": {
+    "constant": "training-fold prevalence",
+    "fixed_blend": "0.5 * lexical_overlap + 0.5 * history_overlap, fixed nonnegative blend",
+    "history_logistic": "class-balanced L2 logistic C=0.1 on lexical overlap, history overlap, history_has_both and task cosine; primary",
+    "history_overlap": "fixed sparse history path weighted overlap",
+    "lexical_logistic": "class-balanced L2 logistic C=0.1 on lexical overlap and task cosine",
+    "lexical_overlap": "fixed top-5 char path TF-IDF overlap from the cutoff tree",
+    "task_cosine": "fold-local hashed issue-text cosine",
+    "v02_dev_refit": "actual src/collisionguard.model architecture on issue text, cutoff tree file count, language and agent identity"
+  },
+  "cohort": {
+    "conflicts": 15,
+    "eligibility": "canonical dev IDs; both issue creation timestamps precede the earlier PR creation; both issue texts nonempty and distinct; history record has clone_ok and history_available; no label used for enrollment",
+    "no_snapshot_required": true,
+    "pairs": 90,
+    "prevalence": 0.16666666666666666,
+    "repositories": 89
+  },
+  "collection_bounds": {
+    "checkpoint": "private JSONL keyed by instance_id and config hash; atomic append; resume rejects mismatched config",
+    "commits_per_repo": 300,
+    "max_log_bytes_per_repo": 8388608,
+    "max_tree_paths_per_repo": 50000,
+    "per_repo_git_timeout_seconds": 60,
+    "rss_cap_mb": 512,
+    "total_deadline_seconds": 1800,
+    "workers": 1
+  },
+  "commands": {
+    "collect": "python scripts/experiment_prestart_history.py collect",
+    "evaluate": "python scripts/experiment_prestart_history.py evaluate --out data/natural-cohort-2026-11/prestart-history-localized-experiment.json",
+    "preflight": "python scripts/experiment_prestart_history.py preflight"
+  },
+  "created_utc": "2026-12-02T00:55:00Z",
+  "cutoff": {
+    "commit": "git rev-list --first-parent --before=<issue_cut> --max-count=1 <anchor>",
+    "history": "git log --first-parent --no-merges --max-count=300 <cutoff_commit>",
+    "if_missing": "no-history fallback for that side, reported in coverage; no input substitution",
+    "issue_cut": "min(issue_created_a, issue_created_b)",
+    "rule": "the cutoff commit and every collected commit are at or before the earlier issue creation; no current branch state, future commits, or later tree is used",
+    "tree": "git ls-tree -r --name-only <cutoff_commit>"
+  },
+  "features": {
+    "history_pair": [
+      "hist_top1_shared",
+      "hist_top3_share",
+      "hist_top5_share",
+      "hist_weighted_overlap",
+      "hist_top5_jaccard",
+      "hist_best_rank_inverse",
+      "hist_candidate_jaccard",
+      "hist_log_paths_a",
+      "hist_log_paths_b",
+      "hist_has_both",
+      "hist_has_one",
+      "hist_no_history"
+    ],
+    "history_retrieval": "TF-IDF word 1-2 gram cosine between issue text and nonmerge commit subjects; top 8 commits with positive cosine",
+    "lexical_pair": "top-5 char_wb 3-5 path TF-IDF overlap from the cutoff tree: weighted overlap and Jaccard",
+    "no_history_fallback": "empty history vectors and explicit hist_has_* indicators; lexical and text features remain available",
+    "path_weight": "retrieval cosine / (1 + rank); aggregate per path, L2-normalized per task",
+    "text": "fold-local hashed word 1-2 TF-IDF cosine of the two issue texts"
+  },
+  "folds": {
+    "expected": "18 test pairs and 3 conflicts per fold on the 90-pair cohort",
+    "groups": "union-find of repository, full task text and normalized issue-title family",
+    "label_use": "labels only balance fold positives; enrollment is label-free; identical folds for every candidate",
+    "reporting": "pooled out-of-fold metrics and within-fold matched metrics; constant fold-prior diagnostic included",
+    "scheme": "StratifiedGroupKFold 5-fold, shuffle seed 0"
+  },
+  "inputs": {
+    "clone_root": "/home/satyal/collisionguard-private/history-full/clones/repos",
+    "history_manifest_path": "/home/satyal/collisionguard-private/history-full/history-full.json",
+    "history_manifest_sha256": "8ad06f528de09f4e2869e9837d4c269cdcea955c1aba2352fba03d30687c4b93",
+    "private_table_body_sha256": "80b93e885be6c4252e47ec38f3cda07e2fe9a2820e88f765886f3e6a91441b19",
+    "private_table_path": "data/private/research/natural-cohort-2026-11/table.json",
+    "private_table_sha256": "f18c581b6dc905a4ade6576ee564ef03ebe610fba1eb54b8f527892cdba574dc",
+    "sealed_split_path": "data/natural-cohort-2026-11/sealed-split.json",
+    "sealed_split_sha256": "ac0cf887ab45846d3dcdfdc36feb8a2845de7af557fb3ae52fa2f1b287965cda",
+    "stage_manifest_path": "/home/satyal/cse-572/Project/data/private/research/natural-cohort-2026-11/offline-sol-source/20261130T030953Z/stage-manifest.json",
+    "stage_manifest_sha256": "bd19b42ede09b3e6571e2fea34958323b408ef4a2728862e643971014424068b"
+  },
+  "metrics": {
+    "coverage": "pairs with both/one/no history suggestions; tasks with no retrieved commits or paths",
+    "operating_budget": "top 20 percent of 90 pairs, 18 pairs; report conflicts captured, precision and recall",
+    "pooled": "average precision, AP minus prevalence, ROC AUC, top-20% tie-aware counts, repository paired bootstrap 2000 resamples seed 20261202",
+    "primary": "history_logistic versus lexical_logistic and the strongest fixed/baseline comparator",
+    "within_fold": "per-fold AP, AUC and AP minus fold prevalence, plus mean and paired fold differences; avoids cross-fold score-scale shifts"
+  },
+  "output": "data/natural-cohort-2026-11/prestart-history-localized-experiment.json",
+  "owner": "prestart history-localized implementation worker",
+  "preflight": {
+    "blocked_rule": "if coverage or runtime preflight fails, report the blocked hypothesis with aggregate counts; do not switch to current branch, later commits, network or raw patches",
+    "required_clone_coverage": 0.8,
+    "required_conflicts": 10,
+    "required_pairs_with_cutoff": 60,
+    "runtime_bound_seconds": 1800
+  },
+  "privacy": {
+    "aggregate_only": true,
+    "forbidden_outputs": [
+      "pair IDs",
+      "repository names",
+      "issue text",
+      "commit subjects",
+      "commit hashes",
+      "file paths",
+      "row-level scores",
+      "labels per row"
+    ],
+    "sealed": "test IDs never materialized; no sealed labels or scoring"
+  },
+  "protocol_sha256": "d820603fc263c0725030941ec9af7fbca582f0e9ce2ed47ef392227b4885a13e",
+  "protocol_version": "prestart-history-localized-dev-1",
+  "scope": "canonical sealed development IDs only; no sealed scoring; development selection only",
+  "status": "frozen before history collection or model fitting"
+}

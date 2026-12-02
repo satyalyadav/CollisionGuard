@@ -1,0 +1,117 @@
+{
+  "cohort": {
+    "eligibility": "identical to the post-gate run: development IDs only; sealed test IDs never materialized; ready pinned snapshot; both issue texts nonempty; distinct normalized task text; one pair per repository; both issue creation times precede the earlier PR creation time; rows overlapping the 62 external fit rows or 32 check rows excluded",
+    "expected": {
+      "conflicts": 9,
+      "pairs": 60,
+      "repositories": 60
+    },
+    "guard": "the fixed lexical and learned 62-fit comparators must reproduce the post-gate aggregate metrics exactly before any SweRankEmbed metric is reported",
+    "prestart_protocol_path": "data/natural-cohort-2026-11/prestart-learned-protocol.json",
+    "prestart_protocol_sha256": "064cfaeac3cf0372b5b3265995d0c5274c3d142e47000b96e5e86bd337760e21",
+    "private_table_path": "data/private/research/natural-cohort-2026-11/table.json",
+    "private_table_sha256": "f18c581b6dc905a4ade6576ee564ef03ebe610fba1eb54b8f527892cdba574dc",
+    "sealed_split_path": "data/natural-cohort-2026-11/sealed-split.json",
+    "sealed_split_sha256": "ac0cf887ab45846d3dcdfdc36feb8a2845de7af557fb3ae52fa2f1b287965cda",
+    "source": "canonical strict prestart development cohort with cached pinned pre-coding snapshots and briefs",
+    "stage_manifest_path": "data/private/research/natural-cohort-2026-11/offline-sol-source/20261130T030953Z/stage-manifest.json",
+    "stage_manifest_sha256": "bd19b42ede09b3e6571e2fea34958323b408ef4a2728862e643971014424068b"
+  },
+  "comparators": [
+    {
+      "definition": "per task, top-5 eligible snapshot files by L2-normalized embedding dot product between the prefixed task brief and each document; pair score is the intersection count of the two top-5 lists",
+      "name": "swerank_embed",
+      "tie_break": "descending score, then ascending path"
+    },
+    {
+      "definition": "unchanged character TF-IDF path ranker (char_top5) from the prior post-gate run; pair score is the top-5 intersection count",
+      "name": "fixed_lexical",
+      "role": "primary matched baseline, legacy defaults untouched"
+    },
+    {
+      "definition": "retained external 62-fit full-tree ranker coefficients, frozen by source hash, score_paths top-5 intersection count",
+      "name": "learned_62fit",
+      "role": "second baseline, prior supervised ranker"
+    },
+    {
+      "definition": "equal-weight sum of the swerank_embed and fixed_lexical intersection counts (range 0-10)",
+      "name": "blend_swerank_lexical",
+      "role": "single predeclared blend; no tuning against labels"
+    }
+  ],
+  "created_utc": "2026-12-02T21:20:00Z",
+  "document_construction": {
+    "content_char_cap": 4000,
+    "decode": "utf-8 with errors='replace'",
+    "empty_content": "path-only document",
+    "note": "The encoder sees the path and a content head; the lexical comparator sees paths only, as shipped. This is the honest as-intended encoder comparison, not a matched-information comparison; the learned 62-fit ranker sees path features only.",
+    "text": "relative_path + newline + file content head"
+  },
+  "embedding_cache": {
+    "determinism": "embeddings are computed once and frozen in the cache; all scores derive from the cached fp16 matrices",
+    "directory": "data/private/research/swerank-embed-cache-20261202",
+    "format": "npz, fp16 embeddings, unicode path array",
+    "key": "sha256 of model revision, snapshot sha256, eligible path list, and document char cap"
+  },
+  "limits": [
+    "retrospective development evidence only",
+    "nine conflicts is below a confident-claim support gate",
+    "no solver or API call; the encoder runs locally offline after the pinned download",
+    "the sealed holdout stays sealed; no test label is read",
+    "the quarantined 64/32 stage is excluded",
+    "an overlap signal is not a dispatch or product benefit"
+  ],
+  "metrics": {
+    "dispatch_budget": "tie-aware expected positives at the top 20 percent of pairs; report hits, precision and recall",
+    "primary": [
+      "average_precision",
+      "roc_auc"
+    ],
+    "reference": "average precision beside conflict prevalence; a constant score has AP equal to prevalence",
+    "retrieval": {
+      "comparators": "swerank_embed, fixed_lexical, learned_62fit, all ranking the full eligible tree with the same top-k rule",
+      "metrics": "recall at 5, 10 and 20 per task side, averaged; repository-grouped bootstrap intervals at the task level; attrition for pairs without usable repo-data file lists is recorded, never imputed",
+      "question": "agenda item 1: task-to-file retrieval quality on identical rows and targets",
+      "targets": "per task side, the actual changed paths from repo-data.jsonl restricted to paths present in the pinned pre-coding snapshot tree; added files are unknowable from the tree and are excluded from the primary recall but counted"
+    },
+    "slices": {
+      "attrition": "per-language file shares and any snapshot load failures recorded",
+      "primary": "all eligible pairs",
+      "python_dominant": "repos with at least 50 percent .py eligible files; descriptive counts only, no interval claims at this size"
+    },
+    "uncertainty": "repository-grouped paired bootstrap, 2000 resamples, seed 20261206, 95 percent level; paired differences swerank_embed minus fixed_lexical, swerank_embed minus learned_62fit, blend minus fixed_lexical"
+  },
+  "model": {
+    "device": "single local CUDA GPU (RTX 3050 Ti 4 GB), offline after pinned download",
+    "dtype": "bfloat16",
+    "license": "cc-by-nc-4.0 (noncommercial; local research use only)",
+    "name": "Salesforce/SweRankEmbed-Small",
+    "params": 136731648,
+    "pin_file": "models/SweRankEmbed-Small-745d2a06-pin.json",
+    "remote_code_revision": "92d97331f1f4",
+    "remote_code_source": "Snowflake/snowflake-arctic-embed-m-long",
+    "revision": "745d2a06103a66d3cfa600aa52fc0d3523010daa",
+    "training_exposure_caveat": "The encoder was trained on issue-localization data from public Python repositories. Training-corpus overlap with cohort repositories is not exhaustively checkable tonight and is recorded as an unverifiable exposure caveat. The cohort is 58/60 repos non-Python-dominant, which limits but does not eliminate this concern.",
+    "usage": "CLS pooling, L2-normalized, dot product; query text prefixed with the model card instruction 'Represent this query for searching relevant code: '; max_length 512 with truncation on both sides; batch 64 sorted by document length; right padding as shipped."
+  },
+  "model_source_path": "data/natural-cohort-2026-11/aux-swerebench-ranker-attrition-check.json",
+  "model_source_sha256": "e486a5850a7b1e814f670d5a2a3bd03dd74b335dc305a1216ffc8de06413d112",
+  "objective": "Benchmark SweRankEmbed-Small task-to-file retrieval and its downstream top-5 overlap conflict score on the canonical strict prestart development cohort, against the unchanged fixed lexical comparator and the retained 62-fit external ranker, on identical eligible rows and target definitions.",
+  "privacy": {
+    "private_scores": "data/private/research/natural-cohort-2026-11/swerank-embed-dev-scores.json, mode 0600",
+    "public_result": "aggregate metrics, counts, latency, hashes only; no pair IDs, repository names, task text, paths or per-row scores"
+  },
+  "protocol_sha256": "c938b911fc2503379b543cb2b6d82155ccb54bf87f05e8851c85083907d95542",
+  "protocol_version": "swerank-embed-dev-1",
+  "runtime": {
+    "cold_per_pair": "path inventory plus content read plus document embedding plus query embedding plus ranking, first touch",
+    "comparator_latency": "task_candidates timings as in the post-gate run",
+    "environment": "one process, one BLAS thread, CUDA bf16, peak RSS recorded",
+    "warm_per_pair": "cache load plus query embedding plus ranking"
+  },
+  "status": "exploratory development evidence, not confirmatory; nine conflicts is below a confident-claim support gate",
+  "training_selection": {
+    "derived_rows_sha256": "b3e2ce8518b0467e1b2fe8eb00d344c5757ce4199b962b48e1aed9929dbf4f92",
+    "rule": "fit coefficients were fitted on the 62 usable assigned fit rows only; external check targets and the 64/32 cap-violating stage are never used"
+  }
+}

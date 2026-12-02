@@ -17,6 +17,7 @@ import evaluate_history_experiment as history_experiment  # noqa: E402
 import evaluate_source_snapshot_experiment as experiment  # noqa: E402
 import source_snapshot_experiment as extractor  # noqa: E402
 from build_natural_cohort import table_body_digest  # noqa: E402
+from evaltools import sealed  # noqa: E402
 from sol_history_pilot import (  # noqa: E402
     COLLECTOR_SCHEMA,
     CUT_BASIS,
@@ -126,6 +127,13 @@ class Fixture:
         _write_json(self.table_path, self.table)
         self.product_path = self.root / "product.json"
         _write_json(self.product_path, make_product(self.pairs, self.table))
+        self.sealed_split_path = self.root / "sealed-split.json"
+        self.sealed_split = sealed.freeze(
+            [{"instance_id": pair["instance_id"], "repo": pair["repo"],
+              "label": int(pair["label"] == "conflict")}
+             for pair in self.pairs],
+            source="fixture", frozen_at="2026-12-01T00:00:00Z")
+        _write_json(self.sealed_split_path, self.sealed_split)
         self.snapshot = self.root / "snapshot"
         (self.snapshot / "pkg").mkdir(parents=True)
         (self.snapshot / "pkg/cache_store.py").write_text(
@@ -159,6 +167,45 @@ class Fixture:
                 self.shard_count, text_variant=text_variant)
         return output
 
+    def poison_sealed_inputs(self, shards, text_variant, history_path=None):
+        table = json.loads(self.table_path.read_text(encoding="utf-8"))
+        product = json.loads(self.product_path.read_text(encoding="utf-8"))
+        product_by_id = {
+            row["instance_id"]: row for row in product["per_pair"]}
+        split = history_experiment.verified_development_scope(
+            table, product_by_id, self.sealed_split_path)
+        test_ids = set(split["test_ids"])
+        for pair in table["pairs"]:
+            if pair["instance_id"] in test_ids:
+                pair["label"] = "sealed-label-must-not-be-read"
+                product_by_id[pair["instance_id"]]["label"] = (
+                    "sealed-product-label-must-not-be-read")
+        table["table_sha256"] = table_body_digest(table)
+        product["table_sha256"] = table["table_sha256"]
+        _write_json(self.table_path, table)
+        _write_json(self.product_path, product)
+
+        for path in sorted(Path(shards).glob("shard-*.json")):
+            document = json.loads(path.read_text(encoding="utf-8"))
+            document["table_sha256"] = table["table_sha256"]
+            document["config_sha256"] = extractor.config_hash(
+                document["manifest_sha256"], table["table_sha256"],
+                document["shard_index"], document["shard_count"], text_variant)
+            for record in document["rows"]:
+                if record["instance_id"] in test_ids:
+                    record["features"] = {}
+            document["payload_sha256"] = extractor._payload_digest(document)
+            _write_json(path, document)
+
+        if history_path is not None:
+            records = [make_history_record(pair) for pair in self.pairs]
+            for record in records:
+                if record["instance_id"] in test_ids:
+                    record["label"] = "sealed-record-label-must-not-be-read"
+                    record["commits_90d"] = None
+            _write_json(history_path, {"records": records})
+        return test_ids
+
 
 class PipelineTests(unittest.TestCase):
     def test_complete_pipeline_reports_aggregates_only(self):
@@ -169,7 +216,8 @@ class PipelineTests(unittest.TestCase):
             with mock.patch.object(history_experiment, "N_TREES", 24):
                 summary = experiment.run(
                     shards, fixture.table_path, fixture.product_path,
-                    "pr_title", fixture.shard_count, out, n_boot=20, seed=7)
+                    "pr_title", fixture.shard_count, out, n_boot=20, seed=7,
+                    sealed_split=fixture.sealed_split_path)
 
             self.assertEqual(summary["protocol"]["text_variant"], "pr_title")
             self.assertEqual(summary["protocol"]["evidence_scope"],
@@ -177,8 +225,14 @@ class PipelineTests(unittest.TestCase):
             self.assertTrue(summary["protocol"]["pr_title_retrospective"])
             self.assertFalse(summary["protocol"]["linked_issue_sensitivity"])
             self.assertEqual(len(summary["inputs"]["shard_files"]), 2)
-            self.assertEqual(summary["cohort"]["pairs"], 10)
-            self.assertEqual(summary["cohort"]["conflicts"], 5)
+            expected_development = len(fixture.sealed_split["dev_ids"])
+            self.assertEqual(summary["cohort"]["pairs"], expected_development)
+            self.assertEqual(summary["cohort"]["conflicts"], sum(
+                pair["label"] == "conflict" for pair in fixture.pairs
+                if pair["instance_id"] in set(fixture.sealed_split["dev_ids"])))
+            self.assertEqual(
+                summary["attrition"]["sealed_test_shard_records_excluded"],
+                len(fixture.sealed_split["test_ids"]))
             self.assertEqual(summary["attrition"]["rejected"], {})
             self.assertIn("v02_plus_source",
                           summary["models"])
@@ -205,18 +259,101 @@ class PipelineTests(unittest.TestCase):
                 summary = experiment.run(
                     shards, fixture.table_path, fixture.product_path, "issue",
                     fixture.shard_count, out, history_path=history_path,
-                    n_boot=10, seed=3)
+                    n_boot=10, seed=3,
+                    sealed_split=fixture.sealed_split_path)
             self.assertTrue(
                 summary["protocol"]["linked_issue_sensitivity"])
             comparator = summary["history_comparator"]
             self.assertTrue(comparator["included"])
-            self.assertEqual(comparator["matched_pairs"], 10)
-            self.assertEqual(comparator["history_usable_pairs"], 10)
+            expected_development = len(fixture.sealed_split["dev_ids"])
+            self.assertEqual(comparator["matched_pairs"], expected_development)
+            self.assertEqual(comparator["history_usable_pairs"],
+                             expected_development)
+            self.assertEqual(
+                comparator["sealed_test_records_excluded"],
+                len(fixture.sealed_split["test_ids"]))
             self.assertIn("v02_plus_history", comparator["models"])
             self.assertIn(
                 "v02_plus_history_minus_v02_no_source",
                 comparator["paired_ap_change"])
             self.assertNotIn("secret/path", out.read_text(encoding="utf-8"))
+
+    def test_python_run_uses_development_rows_for_source_and_history_folds(self):
+        with tempfile.TemporaryDirectory() as temp:
+            fixture = Fixture(temp)
+            shards = fixture.shards("issue")
+            history_path = Path(temp) / "history.json"
+            test_ids = fixture.poison_sealed_inputs(
+                shards, "issue", history_path)
+            development_ids = set(fixture.sealed_split["dev_ids"])
+            seen_fold_table_ids = []
+            original_fold_map = history_experiment._canonical_fold_map
+
+            def inspect_fold_table(table):
+                ids = {pair["instance_id"] for pair in table["pairs"]}
+                seen_fold_table_ids.append(ids)
+                return original_fold_map(table)
+
+            with mock.patch.object(
+                    history_experiment, "_canonical_fold_map",
+                    side_effect=inspect_fold_table):
+                with mock.patch.object(history_experiment, "N_TREES", 12):
+                    summary = experiment.run(
+                        shards, fixture.table_path, fixture.product_path,
+                        "issue", fixture.shard_count,
+                        Path(temp) / "public" / "python-run.json",
+                        history_path=history_path, n_boot=5, seed=3,
+                        sealed_split=fixture.sealed_split_path)
+
+            self.assertEqual(seen_fold_table_ids,
+                             [development_ids, development_ids])
+            self.assertTrue(all(not (ids & test_ids)
+                                for ids in seen_fold_table_ids))
+            self.assertEqual(summary["cohort"]["pairs"],
+                             len(development_ids))
+            self.assertEqual(
+                summary["attrition"]["sealed_test_shard_records_excluded"],
+                len(test_ids))
+            self.assertEqual(
+                summary["history_comparator"][
+                    "sealed_test_records_excluded"], len(test_ids))
+
+    def test_python_run_fails_closed_without_a_valid_split(self):
+        with tempfile.TemporaryDirectory() as temp:
+            fixture = Fixture(temp)
+            shards = fixture.shards("pr_title")
+            with mock.patch.object(experiment, "compare") as compare:
+                with self.assertRaisesRegex(ValueError, "manifest is required"):
+                    experiment.run(
+                        shards, fixture.table_path, fixture.product_path,
+                        "pr_title", fixture.shard_count,
+                        Path(temp) / "out.json", sealed_split=None)
+                compare.assert_not_called()
+
+                bad_split = Path(temp) / "bad-split.json"
+                bad_split.write_text("{broken", encoding="utf-8")
+                with self.assertRaises(json.JSONDecodeError):
+                    experiment.run(
+                        shards, fixture.table_path, fixture.product_path,
+                        "pr_title", fixture.shard_count,
+                        Path(temp) / "out.json", sealed_split=bad_split)
+                compare.assert_not_called()
+
+                manifest = sealed.freeze(
+                    [{"instance_id": pair["instance_id"],
+                      "repo": pair["repo"],
+                      "label": int(pair["label"] == "conflict")}
+                     for pair in fixture.pairs[:-1]],
+                    source="mismatched-fixture",
+                    frozen_at="2026-12-01T00:00:00Z")
+                mismatch = Path(temp) / "mismatched-split.json"
+                _write_json(mismatch, manifest)
+                with self.assertRaisesRegex(ValueError, "IDs do not match"):
+                    experiment.run(
+                        shards, fixture.table_path, fixture.product_path,
+                        "pr_title", fixture.shard_count,
+                        Path(temp) / "out.json", sealed_split=mismatch)
+                compare.assert_not_called()
 
     def test_cli_prints_summary_and_writes_public_file(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -224,18 +361,32 @@ class PipelineTests(unittest.TestCase):
             shards = fixture.shards("pr_title")
             out = Path(temp) / "public" / "cli.json"
             stdout = io.StringIO()
+            seen_fold_table_ids = []
+            original_fold_map = history_experiment._canonical_fold_map
+
+            def inspect_fold_table(table):
+                seen_fold_table_ids.append(
+                    {pair["instance_id"] for pair in table["pairs"]})
+                return original_fold_map(table)
+
             with mock.patch.object(history_experiment, "N_TREES", 16):
-                with redirect_stdout(stdout):
-                    code = experiment.main([
-                        "--shards", str(shards),
-                        "--table", str(fixture.table_path),
-                        "--product", str(fixture.product_path),
-                        "--text-variant", "pr_title",
-                        "--shard-count", "2",
-                        "--bootstrap", "10",
-                        "--out", str(out),
-                    ])
+                with mock.patch.object(
+                        history_experiment, "_canonical_fold_map",
+                        side_effect=inspect_fold_table):
+                    with redirect_stdout(stdout):
+                        code = experiment.main([
+                            "--shards", str(shards),
+                            "--table", str(fixture.table_path),
+                            "--product", str(fixture.product_path),
+                            "--text-variant", "pr_title",
+                            "--shard-count", "2",
+                            "--sealed-split", str(fixture.sealed_split_path),
+                            "--bootstrap", "10",
+                            "--out", str(out),
+                        ])
             self.assertEqual(code, 0)
+            self.assertEqual(seen_fold_table_ids,
+                             [set(fixture.sealed_split["dev_ids"])])
             text = stdout.getvalue()
             self.assertIn("variant pr_title (retrospective)", text)
             self.assertIn("wrote", text)

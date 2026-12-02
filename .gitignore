@@ -15,3 +15,6 @@ data/source-audit/benchmarks/*.patch
 
 # Full local workspaces; curated releases belong in separate reviewed folders
 /data/private/
+
+# Pinned local model snapshots (weights stay local; pin JSON is committed)
+models/SweRankEmbed-Small-745d2a06/

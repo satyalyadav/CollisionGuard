@@ -1,0 +1,145 @@
+{
+  "base_commit": "8d237f4d5",
+  "check": {
+    "aggregation": "macro over tasks and micro over paths, for learned and fixed rankers separately",
+    "definitions": {
+      "all_reference_recall_at_5": "hits divided by every recorded changed path, including paths absent from the tree",
+      "conditional_in_tree_recall_at_5": "hits divided by changed paths present in the tree",
+      "coverage": "changed paths present in the tree divided by all recorded changed paths",
+      "precision_at_5": "hits divided by min(5, number of tree paths)"
+    },
+    "metrics": [
+      "coverage",
+      "all_reference_recall_at_5",
+      "conditional_in_tree_recall_at_5",
+      "precision_at_5"
+    ],
+    "runtime": "fit seconds, per-task feature and scoring latency p50/p95 for both methods, peak RSS, one process and one BLAS thread",
+    "split": "32 repository-disjoint check tasks",
+    "stage2_gate": "stage 2 is allowed only if conditional in-tree recall delta is positive with paired interval low above zero on at least 16 check tasks and all-reference recall delta point estimate is nonnegative; no score threshold or tuning is selected from the check split",
+    "uncertainty": "paired repository-cluster bootstrap, 2000 draws, seed 20261204; also report task-level paired sign counts"
+  },
+  "commands": {
+    "run": "python scripts/experiment_aux_swerebench_ranker.py run --stage /home/satyal/collisionguard-private/aux-swerebench-dev-20261202 --manifest PATH --manifest-sha256 SHA --authorize-run --out data/natural-cohort-2026-11/aux-swerebench-ranker-check.json",
+    "self_check": "python scripts/experiment_aux_swerebench_ranker.py self-check",
+    "validate": "python scripts/experiment_aux_swerebench_ranker.py validate --stage /home/satyal/collisionguard-private/aux-swerebench-dev-20261202 --manifest PATH --manifest-sha256 SHA --authorize-run"
+  },
+  "created_utc": "2026-12-02T02:22:00Z",
+  "features": {
+    "forbidden": "changed paths, commit messages, file contents, merge outcomes and labels are never candidate features",
+    "kind": "test, documentation, configuration, source and other from suffix and directory tokens",
+    "names": [
+      "char_score",
+      "char_rank_inverse",
+      "name_score",
+      "name_rank_inverse",
+      "path_token_overlap",
+      "basename_token_overlap",
+      "directory_token_overlap",
+      "identifier_match",
+      "explicit_path_match",
+      "kind_source",
+      "kind_test",
+      "kind_docs",
+      "kind_config",
+      "kind_other",
+      "depth_norm",
+      "basename_length_norm",
+      "idf_token_overlap",
+      "path_token_count_norm"
+    ],
+    "retrieval": "existing character path TF-IDF and existing token/name path overlap functions",
+    "space": "one dense vector per (task,path) pair, computed from pre-start task text and the pinned tree path inventory only"
+  },
+  "inference": {
+    "candidates": "every eligible path in the pinned tree; no fixed top-20 shortlist and no positive injection",
+    "comparator": "fixed full-tree character path TF-IDF ranker on the identical top-5 budget",
+    "score": "scaler-standardized features dotted with the fitted coefficient vector",
+    "top_k": 5
+  },
+  "motivation": "the prior fixed 20-path shortlist reached only 0.407 oracle top-5 recall; this experiment scores every eligible in-tree path with no positive injection or shortlist barrier",
+  "output": "data/natural-cohort-2026-11/aux-swerebench-ranker-check.json",
+  "owner": "aux-swerebench ranker worker",
+  "privacy": {
+    "aggregate_only": true,
+    "artifacts": "JSON coefficients and aggregate metrics only; no joblib/pickle or opaque model binary",
+    "forbidden_outputs": [
+      "task IDs",
+      "repository names",
+      "task text",
+      "file paths",
+      "commit hashes",
+      "row-level scores",
+      "per-task features"
+    ],
+    "sealed": "no sealed inputs, labels or scores"
+  },
+  "protocol_sha256": "25625b8e3aa7f5b01d43525f076bc36df967fc9a9b0dbd0bcb7363f99c7cce69",
+  "protocol_version": "aux-swerebench-ranker-dev-1",
+  "run_gate": {
+    "deadline_seconds": 1800,
+    "no_concurrent_heavy_job": true,
+    "refuses": "missing hash, changed manifest, repo overlap, wrong split counts, excluded repository overlap, missing tree inventory or sealed flag",
+    "requires": [
+      "supplied manifest path",
+      "exact manifest file SHA-256",
+      "--authorize-run",
+      "manifest frozen_before_labels true",
+      "sealed_included false"
+    ],
+    "workers": 1
+  },
+  "scope": "external SWE-rebench per-task development rows, 64 fit and 32 check tasks, repository-disjoint; no sealed inputs",
+  "stage": {
+    "authorization": "the coordinator must supply the manifest path and exact file SHA-256; the runner refuses to read the stage without --manifest-sha256 and --authorize-run",
+    "default_path": "/home/satyal/collisionguard-private/aux-swerebench-dev-20261202",
+    "label_freeze": "manifest must be written and hashed before any fit or check label is exposed; the runner records the supplied hashes but never rewrites the protocol",
+    "manifest_path": null,
+    "manifest_required_fields": [
+      "schema",
+      "rows_path",
+      "rows_sha256",
+      "fit_count",
+      "check_count",
+      "repositories_disjoint",
+      "excluded_repositories",
+      "frozen_before_labels",
+      "sealed_included"
+    ],
+    "manifest_schema": "aux-swerebench-dev-manifest-v1",
+    "manifest_sha256": null,
+    "row_required_fields": [
+      "task_id",
+      "split",
+      "repo",
+      "base_commit",
+      "tree_sha256",
+      "tree_paths",
+      "task_text",
+      "changed_paths",
+      "language"
+    ],
+    "row_rules": "64 fit and 32 check tasks; no duplicate task IDs; no repository in both splits; no repository in any excluded locked, natural or previous set; tree_paths nonempty, unique and safe relative paths; changed_paths may include paths not present in the tree and are published only as aggregate counts",
+    "rows_sha256": null
+  },
+  "stage2": {
+    "blend": "at most one convex blend weight in [0,1] learned only in natural training folds; no threshold and no tuning from the external check",
+    "comparators": [
+      "strongest fixed path overlap on matched rows",
+      "lexical text cosine"
+    ],
+    "input": "the external fit model coefficients and path scores are frozen and applied unchanged to canonical natural development rows",
+    "scope": "original eligible natural development rows only; no sealed rows",
+    "status": "not implemented or run until the external check clears the gate"
+  },
+  "status": "frozen before staged rows or labels exist; runner must not read the stage until coordinator authorization",
+  "training": {
+    "hard_negatives": "up to 5 non-positive paths with the highest fixed character retrieval score",
+    "hash_uniform_negatives": "up to 5 non-positive paths ordered by sha256(task_id + '|' + path), excluding the hard negatives",
+    "model": "StandardScaler on feature differences, then LogisticRegression(fit_intercept=False, C=0.1, solver='liblinear', max_iter=1000) on positive-minus-negative differences",
+    "no_positive_injection": true,
+    "pairs": "every positive against every selected negative, capped at 40 positive-negative pairs per task; each difference is used in both orientations with labels 1 and 0",
+    "positives": "up to 8 changed paths present in the fit tree, sorted by path",
+    "skip": "fit tasks with no in-tree positive or no negative are skipped and counted"
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "cohort": {
+    "attrition_rules": [
+      "drop pairs whose repo-data row is missing or status is not ok",
+      "drop pairs with files_truncated or tree_truncated on either side",
+      "drop pairs where either side's changed-file list is empty",
+      "record every drop with its reason; never replace a row"
+    ],
+    "external_fit_check_exclusion": "rows overlapping the 62 external fit rows or 32 check rows are excluded identically",
+    "source": "identical strict 60-pair development subset as swerank-embed-dev-1 (same pinned inputs and hashes: prestart-learned-protocol 064cfaea, table f18c581b, sealed split ac0cf887, stage manifest bd19b42e); dev IDs only, sealed test IDs never materialized"
+  },
+  "comparators": [
+    "swerank_embed top-5 overlap from swerank-embed-dev-1 score file",
+    "fixed_lexical top-5 overlap from the same file",
+    "learned_62fit top-5 overlap from the same file",
+    "blend_swerank_lexical from the same file"
+  ],
+  "created_utc": "2026-12-02T23:00:00Z",
+  "interpretation_guard": "This diagnostic bounds what perfect file-level localization could achieve on this cohort. It does not evaluate any deployable predictor and does not use the sealed holdout.",
+  "limits": [
+    "retrospective development evidence only",
+    "nine conflicts is below a confident-claim support gate",
+    "changed-file lists come from the historical PR record; add/add and rename statuses are GitHub's, not replayed git output",
+    "no solver or API call and no network access"
+  ],
+  "metrics": {
+    "primary": [
+      "average_precision",
+      "roc_auc"
+    ],
+    "reference": "average precision beside conflict prevalence; a constant score has AP equal to prevalence",
+    "slices": {
+      "operation_types": "conflict label crossed with observed operation-type mixture on shared paths, counts only"
+    },
+    "uncertainty": "repository-grouped paired bootstrap, 2000 resamples, seed 20261206, 95 percent level; paired differences each oracle minus each predicted comparator on the matched post-attrition rows"
+  },
+  "objective": "Common-base oracle diagnostic: measure how well actual changed-file overlap and operation-type variants separate conflicts on the canonical strict prestart development cohort, as the ceiling of any file-localization predictor. Historical patch metadata is used only as offline diagnostic supervision, never as a deployable input.",
+  "oracle_scores": {
+    "ceiling_readout": "among labeled conflicts, the fraction with at least one actual shared changed path; among clean pairs, the fraction with at least one shared path (the oracle's false-alarm rate)",
+    "primary": {
+      "definition": "|files_a intersect files_b| / |files_a union files_b| on actual changed paths, any operation type",
+      "name": "oracle_file_jaccard"
+    },
+    "secondary": [
+      {
+        "definition": "count of shared paths where both sides' status is modified",
+        "name": "oracle_both_modify"
+      },
+      {
+        "definition": "count of shared paths where both sides' status is added",
+        "name": "oracle_add_add"
+      },
+      {
+        "definition": "sum over shared paths of min(1,(add_a+del_a)/50) * min(1,(add_b+del_b)/50); saturating churn weight, no fitted parameters",
+        "name": "oracle_churn_shared"
+      }
+    ]
+  },
+  "protocol_sha256": "7640597d7a3748db0d6a6a45b7aa433981990adcf29f890160479f712b724920",
+  "protocol_version": "oracle-file-overlap-dev-1",
+  "score_file": {
+    "guard": "score file protocol_version and model_revision are checked before use",
+    "path": "data/private/research/natural-cohort-2026-11/swerank-embed-dev-scores.json"
+  },
+  "status": "exploratory development evidence, not confirmatory; nine conflicts is below a confident-claim support gate"
+}

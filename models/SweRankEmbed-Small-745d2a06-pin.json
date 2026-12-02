@@ -1,0 +1,30 @@
+{
+ "correction": "2026-12-02: the original file_sha256 entry for top-level config.json (af32e52e...) was hashed before the local auto_map rewrite and did not match the directory as loaded; the top-level modeling hash duplicated the remote-code entry under the wrong name. Replaced by local_dir_sha256 over every file actually loaded, plus remote-code provenance. model.safetensors is byte-identical to the original pin (e40687da...), so the weights are unchanged.",
+ "local_auto_map": {
+  "AutoConfig": "configuration_hf_nomic_bert.NomicBertConfig",
+  "AutoModel": "modeling_hf_nomic_bert.NomicBertModel"
+ },
+ "local_dir_sha256": {
+  "1_Pooling/config.json": "901bd3d7b0299816fe397da780e064257e026b630c7cc0840cc63ce95f99c73c",
+  "README.md": "025af4ccb59a10393d0fd15580695c531656c10996576c6588c150c651ffe7c4",
+  "config.json": "d552e2a43c31d37c42a01ea0d8d22367ce42eb9f49ff43c022b7fb41ea572fae",
+  "config_sentence_transformers.json": "8d19d58940bc82f359cc7a0df73cf7731d947eb6d6b56506a7c279302ca2dfda",
+  "configuration_hf_nomic_bert.py": "8b42dd8e1d73af914e227f0a38138686ef63121fb468815a4293f868d2071d74",
+  "model.safetensors": "e40687da7f148e684648691facbaa2222503829afb9d21b9b3913034bef14f41",
+  "modeling_hf_nomic_bert.py": "90570ba771cb802592f5bdccec9a9616f65f27151a559d8228d7d990f3807050",
+  "modules.json": "f93c503b32fa7bc2e186843f0add961caa14eb68f7be516e327df3cadbcd541a",
+  "sentence_bert_config.json": "3d6a189af065b6fe6517e1f7fb201a8136da0efa14e9cc552de9708a485cc84d",
+  "special_tokens_map.json": "5d5b662e421ea9fac075174bb0688ee0d9431699900b90662acd44b2a350503a",
+  "tokenizer.json": "91f1def9b9391fdabe028cd3f3fcc4efd34e5d1f08c3bf2de513ebb5911a1854",
+  "tokenizer_config.json": "8de9ab7560d7fb63338c00736faac7bb9d85d49da44c774c607e7766b59614ea",
+  "vocab.txt": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
+ },
+ "remote_code_revision": "92d97331f1f4b6a366c1f161354b9f3390cc219f",
+ "remote_code_sha256": {
+  "configuration_hf_nomic_bert.py": "8b42dd8e1d73af914e227f0a38138686ef63121fb468815a4293f868d2071d74",
+  "modeling_hf_nomic_bert.py": "90570ba771cb802592f5bdccec9a9616f65f27151a559d8228d7d990f3807050"
+ },
+ "remote_code_source": "Snowflake/snowflake-arctic-embed-m-long",
+ "revision": "745d2a06103a66d3cfa600aa52fc0d3523010daa",
+ "source": "Salesforce/SweRankEmbed-Small"
+}
