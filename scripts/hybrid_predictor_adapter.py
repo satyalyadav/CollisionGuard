@@ -14,10 +14,23 @@ except ImportError:
 class HybridPairAdapter:
     """Expose one uncalibrated risk score and separate timings per pair."""
 
-    def __init__(self, repo: Path, commit: str, *, top_k: int = 5):
+    def __init__(
+        self,
+        repo: Path,
+        commit: str,
+        *,
+        top_k: int = 5,
+        multi_lang: bool = True,
+        enable_token_symbols: bool = True,
+    ):
         if type(top_k) is not int or top_k <= 0:
             raise ValueError('top_k must be a positive integer')
-        self._index = PinnedIndex(repo, commit)
+        self._index = PinnedIndex(
+            repo,
+            commit,
+            multi_lang=multi_lang,
+            enable_token_symbols=enable_token_symbols,
+        )
         self.top_k = top_k
 
     @property
