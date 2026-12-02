@@ -177,3 +177,42 @@ multiple comparisons.
 - PR titles are written after coding starts, so they proxy pre-start task text.
 - Labels merge final PR heads. Prevalence is not a population base rate.
 - The cohort was used in earlier validation and product-model training.
+
+## Frozen-label scheduling simulation
+
+`src/evaltools/scheduler.py` and `scripts/simulate_scheduling.py` measure the
+conflict-vs-concurrency tradeoff when gating parallel pairs with risk scores.
+Policies compare `unrestricted_parallel` (run everything concurrently),
+`conservative_serial` (serialize every pair), an analytic `random_expected`
+baseline at the realized serialization rate, and tie-safe top-fraction gating.
+
+Natural runs accept only development labels. Before reading any label or score,
+the loader verifies the canonical frozen-manifest digest and checks every source
+pair ID and repository against that manifest. The CLI has no sealed-test selector.
+The default source remains `natural-title`:
+
+```sh
+python3 scripts/simulate_scheduling.py --source natural-title
+python3 scripts/simulate_scheduling.py --source natural-file --rework-penalty 2.0
+python3 scripts/simulate_scheduling.py --source natural-issue
+python3 scripts/simulate_scheduling.py --source synthetic
+```
+
+Pass `--markdown` or `--json` to save reports, or `--plot` to save a
+tradeoff curve. The natural loader rejects every split selector except `dev`.
+
+Natural score files and figures are descriptive historical simulations from
+before the sealed freeze. Their cached cohort-wide cross-validation fits may use
+rows now assigned to the sealed side. Cached title features use PR titles written
+after coding began. Do not describe these cached scores as development-fit or use
+them to select predictors.
+
+### Limits
+
+- The simulation holds labels, patches and task durations fixed; it measures
+  dispatch-time tradeoffs on recorded pairs rather than causal live-agent
+  effects.
+- Default unit durations (`1.0` parallel, `2.0` serial) and the assumed
+  conflict `rework_penalty` of `2.0` are analytical parameters;
+  `breakeven_rework_penalty` reports the minimum rework cost needed for a policy
+  to beat unrestricted parallelism in effective time.
