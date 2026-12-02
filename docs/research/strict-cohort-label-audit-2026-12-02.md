@@ -279,24 +279,23 @@ in either set. The sealed test IDs were never scored.
 
 ## Integrated versus research only
 
-This published snapshot contains the audit report and aggregate JSON. The
-local research branch's commit history and decision trail are withheld from
-publication; the findings and the aggregate are unchanged. The benchmark and
-audit are not merged into `main` and are not imported by the product CLI. The
-product entry points use `features.py`, `files.py` and `model.py`; no SweRank
-or oracle module is imported. The model weights are in the gitignored
+This report and its aggregate JSON are part of the consolidated research
+record on `main`. The local branch history and decision trail are not published.
+The benchmark and audit are not imported by the product CLI. The product entry
+points use `features.py`, `files.py` and `model.py`; no SweRank or oracle module
+is imported. The model weights are in the gitignored
 `models/SweRankEmbed-Small-745d2a06/`; only the pin JSON is committed. The
 pin's 13 local file hashes, including `model.safetensors` (273,474,944 bytes),
 match the local directory, and the two remote-code files match the pinned
 Snowflake revision. Per-row scores, oracle rows, PR diffs and the case map stay
 private.
 
-## Repository state at audit time
+## Publication boundary
 
-The audit ran on a clean local research worktree. Local main and the per-task
-worktrees were left untouched. The private audited branch history, decision
-trail and task outputs are not part of this snapshot. No private data,
-credentials, model weights, caches or teammate changes are included.
+The audit ran on a clean research worktree. This report contains aggregate
+results only. Private per-row data, task text, the private case map, audit PR
+diffs, AI decision trails, large model weights and generated caches are not
+included. No credentials or teammate changes are included.
 
 ## Reproduction
 
