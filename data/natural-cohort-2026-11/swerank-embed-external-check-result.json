@@ -1,0 +1,146 @@
+{
+  "cohort": {
+    "added_excluded_mean": 0.16129032258064516,
+    "attrition": {},
+    "missing_files_total": 3,
+    "repositories": 31,
+    "targets_mean": 3.0,
+    "tasks": 31
+  },
+  "generated_at": "2026-12-02T13:27:28.827573+00:00",
+  "protocol_sha256": "99ea041b0ac1ac26659ca58f65f97478e6b83bc250d3c56f145f551bd403a335",
+  "protocol_version": "swerank-embed-external-check-1",
+  "retrieval": {
+    "embed": {
+      "recall_10": {
+        "interval": {
+          "high": 0.8472619047619048,
+          "low": 0.6406989247311828,
+          "n_clusters": 31,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": 0.7504864311315924
+        },
+        "mean": 0.7504864311315924
+      },
+      "recall_20": {
+        "interval": {
+          "high": 0.9100448028673835,
+          "low": 0.7259447004608295,
+          "n_clusters": 31,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": 0.8257040450588838
+        },
+        "mean": 0.8257040450588838
+      },
+      "recall_5": {
+        "interval": {
+          "high": 0.7290860215053762,
+          "low": 0.5007565284178188,
+          "n_clusters": 31,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": 0.6169738863287251
+        },
+        "mean": 0.6169738863287251
+      }
+    },
+    "fixed": {
+      "recall_10": {
+        "interval": {
+          "high": 0.6125716845878134,
+          "low": 0.3640476190476191,
+          "n_clusters": 31,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": 0.48812083973374293
+        },
+        "mean": 0.48812083973374293
+      },
+      "recall_20": {
+        "interval": {
+          "high": 0.7430273937532,
+          "low": 0.5208090117767538,
+          "n_clusters": 31,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": 0.63489503328213
+        },
+        "mean": 0.63489503328213
+      },
+      "recall_5": {
+        "interval": {
+          "high": 0.4956688428059395,
+          "low": 0.2356573220686124,
+          "n_clusters": 31,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": 0.3628520225294419
+        },
+        "mean": 0.3628520225294419
+      }
+    },
+    "learned": {
+      "recall_10": {
+        "interval": {
+          "high": 0.8139784946236559,
+          "low": 0.593310291858679,
+          "n_clusters": 31,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": 0.7083717357910906
+        },
+        "mean": 0.7083717357910906
+      },
+      "recall_20": {
+        "interval": {
+          "high": 0.9301267281105989,
+          "low": 0.7647030209933435,
+          "n_clusters": 31,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": 0.8528929851510497
+        },
+        "mean": 0.8528929851510497
+      },
+      "recall_5": {
+        "interval": {
+          "high": 0.613445340501792,
+          "low": 0.38404569892473117,
+          "n_clusters": 31,
+          "n_skipped": 0,
+          "n_valid": 2000,
+          "point": 0.4953405017921147
+        },
+        "mean": 0.4953405017921147
+      }
+    },
+    "paired": {
+      "embed_minus_fixed_recall_5": {
+        "high": 0.3785125448028673,
+        "low": 0.14299283154121872,
+        "n_clusters": 31,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.2541218637992832,
+        "share_a_better": 1.0
+      },
+      "learned_minus_fixed_recall_5": {
+        "high": 0.283026113671275,
+        "low": -0.017056451612903218,
+        "n_clusters": 31,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.13248847926267282,
+        "share_a_better": 0.957
+      }
+    }
+  },
+  "runtime": {
+    "clone_seconds_total": 48.53249472100288,
+    "peak_rss_kb": 1615752,
+    "wall_seconds": 75.0651418149937
+  },
+  "status": "exploratory_one_shot_external_check"
+}

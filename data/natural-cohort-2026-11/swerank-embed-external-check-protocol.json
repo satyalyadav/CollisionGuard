@@ -1,0 +1,44 @@
+{
+  "cohort": {
+    "attrition": "recorded per reason, rows never replaced",
+    "exclusions": [
+      "tree_status != complete",
+      "tree_truncated",
+      "empty task text",
+      "no in-tree changed target"
+    ],
+    "rule": "split == check only; the 62 fit rows are excluded from scoring and no coefficient, threshold or prompt is refit; repos are disjoint from fit by the frozen selection"
+  },
+  "content_verification": "blobless shallow clone of the public GitHub repo at the pinned base commit; git rev-parse of the commit's tree must equal the staged tree_sha256 (40-char git OID); file contents read from that checkout",
+  "created_utc": "2026-12-02T01:30:00Z",
+  "document_construction": "identical to swerank-embed-dev-1: relative_path + newline + first 4000 chars, utf-8 errors=replace, max_length 512, query prefix, bf16 CLS dot product",
+  "inputs": {
+    "derived_rows_path": "/home/satyal/collisionguard-private/aux-swerebench-dev-20261202/derived-20261202/derived-rows.jsonl",
+    "derived_rows_sha256": "b3e2ce8518b0467e1b2fe8eb00d344c5757ce4199b962b48e1aed9929dbf4f92",
+    "model_dir": "models/SweRankEmbed-Small-745d2a06",
+    "model_revision": "745d2a06103a66d3cfa600aa52fc0d3523010daa",
+    "tree_phase_manifest_path": "/home/satyal/collisionguard-private/aux-swerebench-dev-20261202/tree-phase-manifest.json",
+    "tree_phase_manifest_sha256": "0d60b980f9b89a91c28548791274ebebfc1ae5bcc67993effcb35118727c8592",
+    "tree_phase_staged_path": "/home/satyal/collisionguard-private/aux-swerebench-dev-20261202/tree-phase-staged.jsonl",
+    "tree_phase_staged_sha256": "02f28a8a72b4ad0b324f7d0382845bcf7b3c16d584891e5344ada2d0ed0ac93d"
+  },
+  "limits": [
+    "no fit or tuning on check rows",
+    "no solver or LLM call",
+    "results cannot update the sealed natural holdout"
+  ],
+  "metrics": {
+    "contamination_note": "SweRankEmbed training data is Python issue-localization from public repos; overlap with these repos or issues is uncheckable, so this is development evidence with exposure risk, not a clean external benchmark",
+    "paired": "embed minus fixed and embed minus learned recall@5 differences with intervals and share favoring embed",
+    "primary": "recall at 5, 10, 20 per task, averaged over tasks; repository-grouped bootstrap 2000 draws seed 20261206"
+  },
+  "objective": "Zero-shot SweRankEmbed task-to-file retrieval on the retained 31 external check rows against the frozen 62-fit ranker and fixed lexical ranker, on pinned pre-coding trees with content verified by git tree OID.",
+  "protocol_sha256": "99ea041b0ac1ac26659ca58f65f97478e6b83bc250d3c56f145f551bd403a335",
+  "protocol_version": "swerank-embed-external-check-1",
+  "runtime": {
+    "network": "one shallow fetch per repo from github.com over anonymous HTTPS, no API calls",
+    "storage_budget_mb": 600
+  },
+  "status": "exploratory one-shot external check, not confirmatory; 31 tasks in 31 repos with few changed paths give wide intervals",
+  "targets": "changed_paths present in the staged blob path list; added or out-of-tree paths counted as unreachable and excluded from recall denominators, matching the dev-cohort rule"
+}

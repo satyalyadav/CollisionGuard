@@ -1,0 +1,1120 @@
+{
+  "audit": {
+    "dev_ids": 526,
+    "history_conflicts": 15,
+    "history_repositories": 89,
+    "history_rows": 90,
+    "test_ids": 147
+  },
+  "checkpoint_sha256": "1ada344fc28ef99eaa9d3ddeddb4057a2958d6ed20043bdca148f631baf9b432",
+  "cohort": {
+    "conflicts": 15,
+    "pairs": 90,
+    "prevalence": 0.16666666666666666,
+    "repositories": 89
+  },
+  "commands": {
+    "collect": "python scripts/experiment_prestart_history.py collect",
+    "evaluate": "python scripts/experiment_prestart_history.py evaluate --out data/natural-cohort-2026-11/prestart-history-localized-experiment.json",
+    "preflight": "python scripts/experiment_prestart_history.py preflight"
+  },
+  "coverage": {
+    "history_both": 88,
+    "history_none": 0,
+    "history_one": 2,
+    "median_commits_used": 300.0,
+    "median_tree_files": 772.5,
+    "pairs": 90,
+    "tasks_without_history_a": 1,
+    "tasks_without_history_b": 1
+  },
+  "efficiency": {
+    "api_spend_usd": 0.0,
+    "blas_threads": 1,
+    "collection_seconds": {
+      "max_seconds": 29.460363072998007,
+      "n": 90,
+      "p50_seconds": 0.5204106640012469,
+      "p95_seconds": 6.515632788849322
+    },
+    "collection_seconds_total": 182.6754560249974,
+    "fit_seconds_by_candidate": {
+      "history_logistic": 0.012480614997912198,
+      "lexical_logistic": 0.01414373998704832,
+      "text_encoder": 0.23136534800869413,
+      "v02_dev_refit": 7.085671289023594
+    },
+    "peak_rss_kb": 180652,
+    "processes": 1
+  },
+  "final_model": {
+    "C": 0.1,
+    "coefficients": [
+      -0.05816161731403115,
+      0.045860764584477354,
+      0.17647173863141355,
+      0.09839715510221111
+    ],
+    "features": [
+      "lexical_overlap",
+      "hist_weighted_overlap",
+      "hist_has_both",
+      "task_cosine"
+    ],
+    "intercept": -0.012952594295569947,
+    "note": "fitted on all development rows for descriptive coefficients only",
+    "scaler_mean": [
+      0.08430335097001762,
+      0.27535169886671595,
+      0.9777777777777777,
+      0.08826112963058898
+    ],
+    "scaler_scale": [
+      0.18325936564828152,
+      0.27086187632349423,
+      0.14740554623801777,
+      0.11923387832310069
+    ]
+  },
+  "folds": [
+    {
+      "fold": 0,
+      "repository_disjoint": true,
+      "test_conflicts": 3,
+      "test_pairs": 18,
+      "test_repositories": 17,
+      "train_pairs": 72,
+      "train_repositories": 72,
+      "training_conflicts": 12
+    },
+    {
+      "fold": 1,
+      "repository_disjoint": true,
+      "test_conflicts": 3,
+      "test_pairs": 18,
+      "test_repositories": 18,
+      "train_pairs": 72,
+      "train_repositories": 71,
+      "training_conflicts": 12
+    },
+    {
+      "fold": 2,
+      "repository_disjoint": true,
+      "test_conflicts": 3,
+      "test_pairs": 18,
+      "test_repositories": 18,
+      "train_pairs": 72,
+      "train_repositories": 71,
+      "training_conflicts": 12
+    },
+    {
+      "fold": 3,
+      "repository_disjoint": true,
+      "test_conflicts": 3,
+      "test_pairs": 18,
+      "test_repositories": 18,
+      "train_pairs": 72,
+      "train_repositories": 71,
+      "training_conflicts": 12
+    },
+    {
+      "fold": 4,
+      "repository_disjoint": true,
+      "test_conflicts": 3,
+      "test_pairs": 18,
+      "test_repositories": 18,
+      "train_pairs": 72,
+      "train_repositories": 71,
+      "training_conflicts": 12
+    }
+  ],
+  "generated_at": "2026-12-02T01:01:28.988491+00:00",
+  "limits": [
+    "Retrospective development evidence only; sealed test never read or scored.",
+    "History is first-parent and cut at a commit no later than the earlier issue creation; later commits and current branches are excluded.",
+    "Commit subjects and changed paths are used; file contents, patches and merge outcomes are not.",
+    "Coverage is reported; no-history pairs keep lexical and text features with explicit fallback indicators.",
+    "Fifteen conflicts is below a confident sample size; the result is descriptive."
+  ],
+  "models": {
+    "constant": {
+      "ap_minus_prevalence": {
+        "high": 0.0,
+        "low": 0.0,
+        "n_valid": 2000,
+        "point": 0.0
+      },
+      "average_precision": 0.16666666666666666,
+      "average_precision_interval": {
+        "high": 0.24719101123595505,
+        "low": 0.0989010989010989,
+        "n_clusters": 89,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.16666666666666666
+      },
+      "roc_auc": 0.5,
+      "top_20_percent": {
+        "expected_conflicts": 3.0,
+        "pairs": 18,
+        "precision": 0.16666666666666666,
+        "recall": 0.2
+      }
+    },
+    "fixed_blend": {
+      "ap_minus_prevalence": {
+        "high": 0.1953815447195325,
+        "low": -0.02297796689474176,
+        "n_valid": 2000,
+        "point": 0.027815225844408292
+      },
+      "average_precision": 0.19448189251107495,
+      "average_precision_interval": {
+        "high": 0.3849639058134241,
+        "low": 0.10793863749743364,
+        "n_clusters": 89,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.19448189251107495
+      },
+      "roc_auc": 0.5075555555555555,
+      "top_20_percent": {
+        "expected_conflicts": 3.0,
+        "pairs": 18,
+        "precision": 0.16666666666666666,
+        "recall": 0.2
+      }
+    },
+    "history_logistic": {
+      "ap_minus_prevalence": {
+        "high": 0.05900905540565103,
+        "low": -0.05604577467839953,
+        "n_valid": 2000,
+        "point": -0.027439969228461647
+      },
+      "average_precision": 0.139226697438205,
+      "average_precision_interval": {
+        "high": 0.25210710128446145,
+        "low": 0.08214295191688165,
+        "n_clusters": 89,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.139226697438205
+      },
+      "roc_auc": 0.35555555555555557,
+      "top_20_percent": {
+        "expected_conflicts": 3.0,
+        "pairs": 18,
+        "precision": 0.16666666666666666,
+        "recall": 0.2
+      }
+    },
+    "history_overlap": {
+      "ap_minus_prevalence": {
+        "high": 0.1907357689121554,
+        "low": -0.016515163619508208,
+        "n_valid": 2000,
+        "point": 0.02992705281478461
+      },
+      "average_precision": 0.19659371948145127,
+      "average_precision_interval": {
+        "high": 0.38658920878438563,
+        "low": 0.11158953831352483,
+        "n_clusters": 89,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.19659371948145127
+      },
+      "roc_auc": 0.5306666666666666,
+      "top_20_percent": {
+        "expected_conflicts": 3.0,
+        "pairs": 18,
+        "precision": 0.16666666666666666,
+        "recall": 0.2
+      }
+    },
+    "lexical_logistic": {
+      "ap_minus_prevalence": {
+        "high": 0.07004067284440776,
+        "low": -0.05205361657063725,
+        "n_valid": 2000,
+        "point": -0.021569976445444006
+      },
+      "average_precision": 0.14509669022122265,
+      "average_precision_interval": {
+        "high": 0.2654014820220663,
+        "low": 0.08655389229189253,
+        "n_clusters": 89,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.14509669022122265
+      },
+      "roc_auc": 0.3884444444444444,
+      "top_20_percent": {
+        "expected_conflicts": 2.0,
+        "pairs": 18,
+        "precision": 0.1111111111111111,
+        "recall": 0.13333333333333333
+      }
+    },
+    "lexical_overlap": {
+      "ap_minus_prevalence": {
+        "high": 0.1320296860002742,
+        "low": -0.012940162142042948,
+        "n_valid": 2000,
+        "point": 0.005840455840455838
+      },
+      "average_precision": 0.1725071225071225,
+      "average_precision_interval": {
+        "high": 0.3127967881057768,
+        "low": 0.10368363858363862,
+        "n_clusters": 89,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.1725071225071225
+      },
+      "roc_auc": 0.45599999999999996,
+      "top_20_percent": {
+        "expected_conflicts": 2.3846153846153846,
+        "pairs": 18,
+        "precision": 0.13247863247863248,
+        "recall": 0.15897435897435896
+      }
+    },
+    "task_cosine": {
+      "ap_minus_prevalence": {
+        "high": 0.2124185131309012,
+        "low": -0.002429223867600626,
+        "n_valid": 2000,
+        "point": 0.05293489818056091
+      },
+      "average_precision": 0.21960156484722756,
+      "average_precision_interval": {
+        "high": 0.39934131334945594,
+        "low": 0.1274824706734795,
+        "n_clusters": 89,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.21960156484722756
+      },
+      "roc_auc": 0.5928888888888889,
+      "top_20_percent": {
+        "expected_conflicts": 5.0,
+        "pairs": 18,
+        "precision": 0.2777777777777778,
+        "recall": 0.3333333333333333
+      }
+    },
+    "v02_dev_refit": {
+      "ap_minus_prevalence": {
+        "high": 0.10112243498710718,
+        "low": -0.055606763825993714,
+        "n_valid": 2000,
+        "point": -0.025329051094699018
+      },
+      "average_precision": 0.14133761557196764,
+      "average_precision_interval": {
+        "high": 0.2870810085192728,
+        "low": 0.08238833321829545,
+        "n_clusters": 89,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.14133761557196764
+      },
+      "roc_auc": 0.3546666666666667,
+      "top_20_percent": {
+        "expected_conflicts": 2.0,
+        "pairs": 18,
+        "precision": 0.1111111111111111,
+        "recall": 0.13333333333333333
+      }
+    }
+  },
+  "paired_ap_vs_history": {
+    "constant": {
+      "direction": "history_logistic minus constant",
+      "high": 0.05900905540565103,
+      "low": -0.056045774678399524,
+      "n_clusters": 89,
+      "n_skipped": 0,
+      "n_valid": 2000,
+      "point": -0.027439969228461647,
+      "share_history_better": 0.283
+    },
+    "fixed_blend": {
+      "direction": "history_logistic minus fixed_blend",
+      "high": 0.050386625229164865,
+      "low": -0.22893847813269091,
+      "n_clusters": 89,
+      "n_skipped": 0,
+      "n_valid": 2000,
+      "point": -0.05525519507286994,
+      "share_history_better": 0.1435
+    },
+    "history_overlap": {
+      "direction": "history_logistic minus history_overlap",
+      "high": 0.045656348877081795,
+      "low": -0.22222945358402865,
+      "n_clusters": 89,
+      "n_skipped": 0,
+      "n_valid": 2000,
+      "point": -0.05736702204324626,
+      "share_history_better": 0.1205
+    },
+    "lexical_logistic": {
+      "direction": "history_logistic minus lexical_logistic",
+      "high": 0.017779919674144863,
+      "low": -0.03645917113441912,
+      "n_clusters": 89,
+      "n_skipped": 0,
+      "n_valid": 2000,
+      "point": -0.005869992783017641,
+      "share_history_better": 0.264
+    },
+    "lexical_overlap": {
+      "direction": "history_logistic minus lexical_overlap",
+      "high": 0.05579559105684576,
+      "low": -0.16095412463588993,
+      "n_clusters": 89,
+      "n_skipped": 0,
+      "n_valid": 2000,
+      "point": -0.033280425068917485,
+      "share_history_better": 0.2175
+    },
+    "task_cosine": {
+      "direction": "history_logistic minus task_cosine",
+      "high": -0.01093088433986286,
+      "low": -0.21740626961839252,
+      "n_clusters": 89,
+      "n_skipped": 0,
+      "n_valid": 2000,
+      "point": -0.08037486740902255,
+      "share_history_better": 0.011
+    },
+    "v02_dev_refit": {
+      "direction": "history_logistic minus v02_dev_refit",
+      "high": 0.09236259023687052,
+      "low": -0.1176194343828137,
+      "n_clusters": 89,
+      "n_skipped": 0,
+      "n_valid": 2000,
+      "point": -0.0021109181337626293,
+      "share_history_better": 0.457
+    }
+  },
+  "primary_minus_lexical_logistic": {
+    "direction": "history_logistic minus lexical_logistic",
+    "high": 0.017779919674144863,
+    "low": -0.03645917113441912,
+    "n_clusters": 89,
+    "n_skipped": 0,
+    "n_valid": 2000,
+    "point": -0.005869992783017641,
+    "share_history_better": 0.264
+  },
+  "primary_minus_strongest": {
+    "direction": "history_logistic minus task_cosine",
+    "high": -0.01093088433986286,
+    "low": -0.21740626961839252,
+    "n_clusters": 89,
+    "n_skipped": 0,
+    "n_valid": 2000,
+    "point": -0.08037486740902255,
+    "share_history_better": 0.011
+  },
+  "protocol_sha256": "d820603fc263c0725030941ec9af7fbca582f0e9ce2ed47ef392227b4885a13e",
+  "protocol_version": "prestart-history-localized-dev-1",
+  "script_sha256": "565aa6bb2d8a25ce6bd51b0f7f2703b0f68ebc90195f4d4ebd81dd46625d6cff",
+  "strongest_baseline": "task_cosine",
+  "within_fold": {
+    "folds": [
+      {
+        "conflicts": 3,
+        "fold": 0,
+        "models": {
+          "constant": {
+            "ap_minus_prevalence": 0.0,
+            "average_precision": 0.16666666666666666,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.5,
+            "top_20_percent": {
+              "expected_conflicts": 0.6666666666666666,
+              "pairs": 4,
+              "precision": 0.16666666666666666,
+              "recall": 0.2222222222222222
+            },
+            "viable": true
+          },
+          "fixed_blend": {
+            "ap_minus_prevalence": 0.03472222222222224,
+            "average_precision": 0.2013888888888889,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.42222222222222217,
+            "top_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 4,
+              "precision": 0.25,
+              "recall": 0.3333333333333333
+            },
+            "viable": true
+          },
+          "history_logistic": {
+            "ap_minus_prevalence": 0.1055555555555556,
+            "average_precision": 0.27222222222222225,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.5333333333333333,
+            "top_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 4,
+              "precision": 0.25,
+              "recall": 0.3333333333333333
+            },
+            "viable": true
+          },
+          "history_overlap": {
+            "ap_minus_prevalence": 0.11805555555555555,
+            "average_precision": 0.2847222222222222,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.4666666666666667,
+            "top_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 4,
+              "precision": 0.25,
+              "recall": 0.3333333333333333
+            },
+            "viable": true
+          },
+          "lexical_logistic": {
+            "ap_minus_prevalence": 0.12142857142857147,
+            "average_precision": 0.2880952380952381,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.6222222222222222,
+            "top_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 4,
+              "precision": 0.25,
+              "recall": 0.3333333333333333
+            },
+            "viable": true
+          },
+          "lexical_overlap": {
+            "ap_minus_prevalence": 0.0,
+            "average_precision": 0.16666666666666666,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.3,
+            "top_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "viable": true
+          },
+          "task_cosine": {
+            "ap_minus_prevalence": 0.12142857142857147,
+            "average_precision": 0.2880952380952381,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.6222222222222222,
+            "top_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 4,
+              "precision": 0.25,
+              "recall": 0.3333333333333333
+            },
+            "viable": true
+          },
+          "v02_dev_refit": {
+            "ap_minus_prevalence": -0.03888888888888889,
+            "average_precision": 0.12777777777777777,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.13333333333333333,
+            "top_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "viable": true
+          }
+        },
+        "pairs": 18
+      },
+      {
+        "conflicts": 3,
+        "fold": 1,
+        "models": {
+          "constant": {
+            "ap_minus_prevalence": 0.0,
+            "average_precision": 0.16666666666666666,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.5,
+            "top_20_percent": {
+              "expected_conflicts": 0.6666666666666666,
+              "pairs": 4,
+              "precision": 0.16666666666666666,
+              "recall": 0.2222222222222222
+            },
+            "viable": true
+          },
+          "fixed_blend": {
+            "ap_minus_prevalence": -0.029921059332824018,
+            "average_precision": 0.13674560733384264,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.19999999999999996,
+            "top_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "viable": true
+          },
+          "history_logistic": {
+            "ap_minus_prevalence": -0.04563492063492064,
+            "average_precision": 0.12103174603174602,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.06666666666666665,
+            "top_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "viable": true
+          },
+          "history_overlap": {
+            "ap_minus_prevalence": -0.02322775263951732,
+            "average_precision": 0.14343891402714934,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.24444444444444444,
+            "top_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "viable": true
+          },
+          "lexical_logistic": {
+            "ap_minus_prevalence": -0.019551282051282037,
+            "average_precision": 0.14711538461538462,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.26666666666666666,
+            "top_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "viable": true
+          },
+          "lexical_overlap": {
+            "ap_minus_prevalence": 0.0,
+            "average_precision": 0.16666666666666666,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.33333333333333337,
+            "top_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "viable": true
+          },
+          "task_cosine": {
+            "ap_minus_prevalence": -0.015277777777777779,
+            "average_precision": 0.15138888888888888,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.28888888888888886,
+            "top_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "viable": true
+          },
+          "v02_dev_refit": {
+            "ap_minus_prevalence": 0.34090909090909094,
+            "average_precision": 0.5075757575757576,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.6888888888888889,
+            "top_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 4,
+              "precision": 0.25,
+              "recall": 0.3333333333333333
+            },
+            "viable": true
+          }
+        },
+        "pairs": 18
+      },
+      {
+        "conflicts": 3,
+        "fold": 2,
+        "models": {
+          "constant": {
+            "ap_minus_prevalence": 0.0,
+            "average_precision": 0.16666666666666666,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.5,
+            "top_20_percent": {
+              "expected_conflicts": 0.6666666666666666,
+              "pairs": 4,
+              "precision": 0.16666666666666666,
+              "recall": 0.2222222222222222
+            },
+            "viable": true
+          },
+          "fixed_blend": {
+            "ap_minus_prevalence": 0.09444444444444441,
+            "average_precision": 0.26111111111111107,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.6222222222222222,
+            "top_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "viable": true
+          },
+          "history_logistic": {
+            "ap_minus_prevalence": 0.049074074074074076,
+            "average_precision": 0.21574074074074073,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.5333333333333333,
+            "top_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "viable": true
+          },
+          "history_overlap": {
+            "ap_minus_prevalence": 0.10281385281385277,
+            "average_precision": 0.26948051948051943,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.6444444444444444,
+            "top_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 4,
+              "precision": 0.25,
+              "recall": 0.3333333333333333
+            },
+            "viable": true
+          },
+          "lexical_logistic": {
+            "ap_minus_prevalence": 0.04646464646464646,
+            "average_precision": 0.21313131313131312,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.5333333333333333,
+            "top_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "viable": true
+          },
+          "lexical_overlap": {
+            "ap_minus_prevalence": 0.011111111111111127,
+            "average_precision": 0.17777777777777778,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.5111111111111112,
+            "top_20_percent": {
+              "expected_conflicts": 0.6666666666666666,
+              "pairs": 4,
+              "precision": 0.16666666666666666,
+              "recall": 0.2222222222222222
+            },
+            "viable": true
+          },
+          "task_cosine": {
+            "ap_minus_prevalence": 0.07407407407407407,
+            "average_precision": 0.24074074074074073,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.6,
+            "top_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "viable": true
+          },
+          "v02_dev_refit": {
+            "ap_minus_prevalence": 0.0069444444444444475,
+            "average_precision": 0.1736111111111111,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.37777777777777777,
+            "top_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "viable": true
+          }
+        },
+        "pairs": 18
+      },
+      {
+        "conflicts": 3,
+        "fold": 3,
+        "models": {
+          "constant": {
+            "ap_minus_prevalence": 0.0,
+            "average_precision": 0.16666666666666666,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.5,
+            "top_20_percent": {
+              "expected_conflicts": 0.6666666666666666,
+              "pairs": 4,
+              "precision": 0.16666666666666666,
+              "recall": 0.2222222222222222
+            },
+            "viable": true
+          },
+          "fixed_blend": {
+            "ap_minus_prevalence": 0.04295051353874885,
+            "average_precision": 0.2096171802054155,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.4666666666666667,
+            "top_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "viable": true
+          },
+          "history_logistic": {
+            "ap_minus_prevalence": 0.06993464052287582,
+            "average_precision": 0.23660130718954248,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.5111111111111111,
+            "top_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "viable": true
+          },
+          "history_overlap": {
+            "ap_minus_prevalence": 0.06993464052287582,
+            "average_precision": 0.23660130718954248,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.5111111111111111,
+            "top_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "viable": true
+          },
+          "lexical_logistic": {
+            "ap_minus_prevalence": 0.14444444444444446,
+            "average_precision": 0.3111111111111111,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.6222222222222222,
+            "top_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 4,
+              "precision": 0.25,
+              "recall": 0.3333333333333333
+            },
+            "viable": true
+          },
+          "lexical_overlap": {
+            "ap_minus_prevalence": 0.0,
+            "average_precision": 0.16666666666666666,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.4,
+            "top_20_percent": {
+              "expected_conflicts": 0.2,
+              "pairs": 4,
+              "precision": 0.05,
+              "recall": 0.06666666666666667
+            },
+            "viable": true
+          },
+          "task_cosine": {
+            "ap_minus_prevalence": 0.23333333333333336,
+            "average_precision": 0.4,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.6666666666666666,
+            "top_20_percent": {
+              "expected_conflicts": 2.0,
+              "pairs": 4,
+              "precision": 0.5,
+              "recall": 0.6666666666666666
+            },
+            "viable": true
+          },
+          "v02_dev_refit": {
+            "ap_minus_prevalence": 0.0513888888888889,
+            "average_precision": 0.21805555555555556,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.37777777777777777,
+            "top_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 4,
+              "precision": 0.25,
+              "recall": 0.3333333333333333
+            },
+            "viable": true
+          }
+        },
+        "pairs": 18
+      },
+      {
+        "conflicts": 3,
+        "fold": 4,
+        "models": {
+          "constant": {
+            "ap_minus_prevalence": 0.0,
+            "average_precision": 0.16666666666666666,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.5,
+            "top_20_percent": {
+              "expected_conflicts": 0.6666666666666666,
+              "pairs": 4,
+              "precision": 0.16666666666666666,
+              "recall": 0.2222222222222222
+            },
+            "viable": true
+          },
+          "fixed_blend": {
+            "ap_minus_prevalence": 0.5909090909090909,
+            "average_precision": 0.7575757575757576,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.8222222222222222,
+            "top_20_percent": {
+              "expected_conflicts": 2.0,
+              "pairs": 4,
+              "precision": 0.5,
+              "recall": 0.6666666666666666
+            },
+            "viable": true
+          },
+          "history_logistic": {
+            "ap_minus_prevalence": -0.01633986928104575,
+            "average_precision": 0.1503267973856209,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.22222222222222224,
+            "top_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "viable": true
+          },
+          "history_overlap": {
+            "ap_minus_prevalence": 0.5909090909090909,
+            "average_precision": 0.7575757575757576,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.8222222222222222,
+            "top_20_percent": {
+              "expected_conflicts": 2.0,
+              "pairs": 4,
+              "precision": 0.5,
+              "recall": 0.6666666666666666
+            },
+            "viable": true
+          },
+          "lexical_logistic": {
+            "ap_minus_prevalence": 0.011437908496732041,
+            "average_precision": 0.1781045751633987,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.26666666666666666,
+            "top_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 4,
+              "precision": 0.25,
+              "recall": 0.3333333333333333
+            },
+            "viable": true
+          },
+          "lexical_overlap": {
+            "ap_minus_prevalence": 0.5555555555555556,
+            "average_precision": 0.7222222222222222,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.7777777777777778,
+            "top_20_percent": {
+              "expected_conflicts": 2.0,
+              "pairs": 4,
+              "precision": 0.5,
+              "recall": 0.6666666666666666
+            },
+            "viable": true
+          },
+          "task_cosine": {
+            "ap_minus_prevalence": 0.34090909090909094,
+            "average_precision": 0.5075757575757576,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.6888888888888889,
+            "top_20_percent": {
+              "expected_conflicts": 1.0,
+              "pairs": 4,
+              "precision": 0.25,
+              "recall": 0.3333333333333333
+            },
+            "viable": true
+          },
+          "v02_dev_refit": {
+            "ap_minus_prevalence": -0.013468013468013462,
+            "average_precision": 0.1531986531986532,
+            "conflicts": 3,
+            "pairs": 18,
+            "roc_auc": 0.28888888888888886,
+            "top_20_percent": {
+              "expected_conflicts": 0.0,
+              "pairs": 4,
+              "precision": 0.0,
+              "recall": 0.0
+            },
+            "viable": true
+          }
+        },
+        "pairs": 18
+      }
+    ],
+    "mean": {
+      "constant": {
+        "ap_minus_prevalence": 0.0,
+        "average_precision": 0.16666666666666666,
+        "roc_auc": 0.5
+      },
+      "fixed_blend": {
+        "ap_minus_prevalence": 0.1466210423563365,
+        "average_precision": 0.3132877090230031,
+        "roc_auc": 0.5066666666666666
+      },
+      "history_logistic": {
+        "ap_minus_prevalence": 0.03251789604730782,
+        "average_precision": 0.19918456271397447,
+        "roc_auc": 0.37333333333333335
+      },
+      "history_overlap": {
+        "ap_minus_prevalence": 0.17169707743237156,
+        "average_precision": 0.33836374409903824,
+        "roc_auc": 0.5377777777777777
+      },
+      "lexical_logistic": {
+        "ap_minus_prevalence": 0.060844857756622475,
+        "average_precision": 0.22751152442328912,
+        "roc_auc": 0.4622222222222222
+      },
+      "lexical_overlap": {
+        "ap_minus_prevalence": 0.11333333333333333,
+        "average_precision": 0.27999999999999997,
+        "roc_auc": 0.4644444444444445
+      },
+      "task_cosine": {
+        "ap_minus_prevalence": 0.1508934583934584,
+        "average_precision": 0.3175601250601251,
+        "roc_auc": 0.5733333333333334
+      },
+      "v02_dev_refit": {
+        "ap_minus_prevalence": 0.06937710437710438,
+        "average_precision": 0.23604377104377106,
+        "roc_auc": 0.37333333333333335
+      }
+    },
+    "paired_ap": {
+      "fixed_blend_minus_task_cosine": {
+        "folds": 5,
+        "mean": -0.004272416037121929,
+        "per_fold": [
+          -0.08670634920634923,
+          -0.01464328155504624,
+          0.020370370370370344,
+          -0.19038281979458452,
+          0.25
+        ],
+        "positive_folds": 2
+      },
+      "history_logistic_minus_lexical_logistic": {
+        "folds": 5,
+        "mean": -0.028326961709314657,
+        "per_fold": [
+          -0.015873015873015872,
+          -0.026083638583638602,
+          0.002609427609427617,
+          -0.07450980392156864,
+          -0.02777777777777779
+        ],
+        "positive_folds": 1
+      },
+      "history_logistic_minus_task_cosine": {
+        "folds": 5,
+        "mean": -0.11837556234615058,
+        "per_fold": [
+          -0.015873015873015872,
+          -0.03035714285714286,
+          -0.024999999999999994,
+          -0.16339869281045755,
+          -0.35724896019013663
+        ],
+        "positive_folds": 0
+      },
+      "history_overlap_minus_task_cosine": {
+        "folds": 5,
+        "mean": 0.02080361903891314,
+        "per_fold": [
+          -0.0033730158730159165,
+          -0.00794997486173954,
+          0.028739778739778704,
+          -0.16339869281045755,
+          0.25
+        ],
+        "positive_folds": 2
+      }
+    }
+  }
+}

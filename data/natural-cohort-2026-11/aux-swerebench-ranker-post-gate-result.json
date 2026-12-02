@@ -1,0 +1,172 @@
+{
+  "cohort": {
+    "conflicts": 9,
+    "coverage": 1.0,
+    "dev_ids": 526,
+    "dropped": {},
+    "max_paths": 17314,
+    "mean_paths": 1637.7,
+    "min_paths": 26,
+    "pairs_scored": 60,
+    "prevalence": 0.15,
+    "repositories_scored": 60,
+    "sealed_manifest_sha256": "d1461ad2ddce4fddc3173dd3ded10b3ff9de9465c6ff5043e787ba33a5fd6a47",
+    "strict_assigned_pairs": 60,
+    "strict_assigned_repositories": 60,
+    "test_ids": 147
+  },
+  "generated_at": "2026-12-02T03:15:10.021846+00:00",
+  "latency": {
+    "api_spend_usd": 0.0,
+    "blas_threads": 1,
+    "elapsed_seconds": 162.57982952600287,
+    "fixed": {
+      "max_seconds": 6.002743247998296,
+      "n": 60,
+      "p50_seconds": 0.15031587250268785,
+      "p95_seconds": 2.2157898938145077
+    },
+    "inventory_seconds_total": 14.323411439007032,
+    "learned": {
+      "max_seconds": 15.362648140988313,
+      "n": 60,
+      "p50_seconds": 0.5718822659982834,
+      "p95_seconds": 7.820724943807708
+    },
+    "processes": 1
+  },
+  "limits": [
+    "Post-gate exploratory downstream check, not stage 2 and not confirmatory.",
+    "The original external gate failed; this result cannot reverse it.",
+    "No retraining, tuning, blend, calibration, solver call or sealed data.",
+    "The 64/32 cap-violating stage and its result are not used.",
+    "Strict cohort uses both issues before the earlier PR; timing is a proxy, not a dispatch timestamp.",
+    "External development evidence only; no product or dispatch benefit claim."
+  ],
+  "model": {
+    "assigned_fit_tasks": 64,
+    "features": [
+      "char_score",
+      "char_rank_inverse",
+      "name_score",
+      "name_rank_inverse",
+      "path_token_overlap",
+      "basename_token_overlap",
+      "directory_token_overlap",
+      "identifier_match",
+      "explicit_path_match",
+      "kind_source",
+      "kind_test",
+      "kind_docs",
+      "kind_config",
+      "kind_other",
+      "depth_norm",
+      "basename_length_norm",
+      "idf_token_overlap",
+      "path_token_count_norm"
+    ],
+    "fit_attrition": 2,
+    "retrained": false,
+    "source_sha256": "e486a5850a7b1e814f670d5a2a3bd03dd74b335dc305a1216ffc8de06413d112",
+    "training_tasks": 62
+  },
+  "privacy": {
+    "aggregate_only": true,
+    "row_level_outputs": false,
+    "sealed_included": false
+  },
+  "protocol_path": "/home/satyal/.t3/worktrees/Project/t3-finish-collisionguar-f5a648ffe59e8088/data/natural-cohort-2026-11/aux-swerebench-ranker-post-gate-protocol.json",
+  "protocol_sha256": "715a49730f926e12863d02869789b511f8f9ebe27522570c2db9a7788098d742",
+  "protocol_version": "aux-swerebench-ranker-post-gate-dev-1",
+  "score_file": {
+    "path": "/home/satyal/cse-572/Project/data/private/research/natural-cohort-2026-11/post-gate-ranker-overlap-scores.json",
+    "private": true,
+    "row_level": true,
+    "sha256": "273679cc2c89abbd00c5e5ccf9560703c022e5f8d00abd8590f05e04ae4e4dee"
+  },
+  "scores": {
+    "bootstrap": {
+      "resamples": 2000,
+      "seed": 20261205,
+      "unit": "repository"
+    },
+    "fixed": {
+      "average_precision": 0.17619047619047618,
+      "average_precision_interval": {
+        "high": 0.3992613636363635,
+        "low": 0.08333333333333333,
+        "n_clusters": 60,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.17619047619047618
+      },
+      "roc_auc": 0.4455337690631809,
+      "roc_auc_interval": {
+        "high": 0.6520161057692306,
+        "low": 0.26785714285714285,
+        "n_clusters": 60,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.4455337690631809
+      },
+      "top_20_percent": {
+        "expected_positives": 2.0,
+        "pairs": 12,
+        "precision": 0.16666666666666666,
+        "recall": 0.2222222222222222
+      }
+    },
+    "learned": {
+      "average_precision": 0.203711947241359,
+      "average_precision_interval": {
+        "high": 0.44989036544850497,
+        "low": 0.08333206815114709,
+        "n_clusters": 60,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.203711947241359
+      },
+      "roc_auc": 0.5315904139433552,
+      "roc_auc_interval": {
+        "high": 0.7427193700290003,
+        "low": 0.3259973214285714,
+        "n_clusters": 60,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.5315904139433552
+      },
+      "top_20_percent": {
+        "expected_positives": 2.5454545454545454,
+        "pairs": 12,
+        "precision": 0.21212121212121213,
+        "recall": 0.2828282828282828
+      }
+    },
+    "paired": {
+      "ap_difference": {
+        "high": 0.20807028388278384,
+        "low": -0.15607235397279356,
+        "n_clusters": 60,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.027521471050882818,
+        "share_a_better": 0.641
+      },
+      "auc_difference": {
+        "high": 0.3307494353472614,
+        "low": -0.14691514684776133,
+        "n_clusters": 60,
+        "n_skipped": 0,
+        "n_valid": 2000,
+        "point": 0.08605664488017428,
+        "share_a_better": 0.7765
+      }
+    }
+  },
+  "status": "post_gate_exploratory_not_confirmatory",
+  "support": {
+    "conflicts": 9,
+    "note": "nine conflicts is below a confident-claim support gate; report positive, negative or null equally",
+    "pairs": 60
+  }
+}

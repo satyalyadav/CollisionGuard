@@ -1,0 +1,96 @@
+{
+  "cohort": {
+    "attrition": "record assigned and scored denominators; never replace a row",
+    "eligibility": "development IDs only; sealed test IDs never materialized; ready pinned snapshot; both issue texts nonempty; distinct normalized task text; one pair per repository; both issue creation times precede the earlier PR creation time",
+    "exclusions": [
+      "sealed test IDs",
+      "pairs without ready snapshot or briefs",
+      "pairs with missing or invalid timing",
+      "repositories or task IDs overlapping the 62 external fit rows",
+      "any 64/32 cap-violating row"
+    ],
+    "expected": {
+      "conflicts": 9,
+      "pairs": 60,
+      "prevalence": 0.15,
+      "repositories": 60
+    },
+    "prestart_protocol_path": "data/natural-cohort-2026-11/prestart-learned-protocol.json",
+    "prestart_protocol_sha256": "064cfaeac3cf0372b5b3265995d0c5274c3d142e47000b96e5e86bd337760e21",
+    "private_table_path": "data/private/research/natural-cohort-2026-11/table.json",
+    "private_table_sha256": "f18c581b6dc905a4ade6576ee564ef03ebe610fba1eb54b8f527892cdba574dc",
+    "sealed_manifest_sha256": "d1461ad2ddce4fddc3173dd3ded10b3ff9de9465c6ff5043e787ba33a5fd6a47",
+    "sealed_split_path": "data/natural-cohort-2026-11/sealed-split.json",
+    "sealed_split_sha256": "ac0cf887ab45846d3dcdfdc36feb8a2845de7af557fb3ae52fa2f1b287965cda",
+    "snapshot_root": "data/private/research/natural-cohort-2026-11/offline-sol-source/20261130T030953Z/source-staging-cache/snapshots",
+    "source": "canonical prestart development cohort with cached pinned pre-coding snapshots and briefs",
+    "stage_manifest_path": "data/private/research/natural-cohort-2026-11/offline-sol-source/20261130T030953Z/stage-manifest.json",
+    "stage_manifest_sha256": "bd19b42ede09b3e6571e2fea34958323b408ef4a2728862e643971014424068b"
+  },
+  "created_utc": "2026-12-02T03:10:00Z",
+  "limits": [
+    "retrospective development evidence only",
+    "nine conflicts is below a confident-claim support gate",
+    "an overlap signal is not a dispatch or product benefit",
+    "no solver or API call"
+  ],
+  "metrics": {
+    "dispatch_budget": "tie-aware expected positives at the top 20 percent of pairs; report hits, precision and recall",
+    "primary": [
+      "average_precision",
+      "roc_auc",
+      "prevalence"
+    ],
+    "secondary": [
+      "coverage",
+      "path inventory seconds",
+      "per-task scoring latency",
+      "total latency"
+    ],
+    "uncertainty": "repository-cluster bootstrap, 2000 draws, seed 20261205; paired differences use the same resamples"
+  },
+  "model": {
+    "assigned_fit_tasks": 64,
+    "fit_attrition": 2,
+    "note": "Use the saved coefficient and scaler vectors unchanged. If they are missing or the feature order differs, stop; do not retrain.",
+    "retrain": false,
+    "source_path": "data/natural-cohort-2026-11/aux-swerebench-ranker-attrition-check.json",
+    "source_sha256": "e486a5850a7b1e814f670d5a2a3bd03dd74b335dc305a1216ffc8de06413d112",
+    "training_tasks": 62
+  },
+  "not_a_gate": "The original external gate failed. This is a separate exploratory downstream check, not stage 2, not a passed gate, and not confirmatory validation.",
+  "privacy": {
+    "private": "row scores and identifiers under the private research directory",
+    "public": "aggregate counts, metrics, intervals, latency and hashes only",
+    "sealed": "never read or scored"
+  },
+  "protocol_sha256": "715a49730f926e12863d02869789b511f8f9ebe27522570c2db9a7788098d742",
+  "protocol_version": "aux-swerebench-ranker-post-gate-dev-1",
+  "question": "Does the retained 62-fit external full-tree ranker produce a useful downstream conflict-overlap signal on the canonical natural development cohort?",
+  "score": {
+    "blend": null,
+    "calibration": null,
+    "direction": "higher overlap means higher conflict risk",
+    "features": "the 18 frozen external features in FEATURES",
+    "fixed_pair_score": "overlap_at_5 of the two fixed character TF-IDF top-five path sets",
+    "inference": "score every eligible path in the pinned snapshot; top_k=5; no shortlist and no positive injection",
+    "learned_pair_score": "overlap_at_5 of the two learned top-five path sets",
+    "tuning": null
+  },
+  "status": "post-gate exploratory; not confirmatory; original frozen gate failed",
+  "stop_conditions": [
+    "missing or changed pinned input",
+    "missing saved coefficients or feature-order mismatch",
+    "sealed ID in the working set",
+    "fewer than 16 scored pairs or fewer than two outcome classes",
+    "any attempt to use the 64/32 stage or check targets for fitting",
+    "30 minutes elapsed"
+  ],
+  "training_selection": {
+    "acquisition_manifest_sha256": "d98aa016f61d8ff8962b78ade1a5b8e06332d20cc43ab0f1277f0acf48489d42",
+    "derived_manifest_sha256": "fbed03079f556e6a5517af925a8e8ae2ae6c0f274c4edaa3a6814ffe5adc911c",
+    "derived_rows_sha256": "b3e2ce8518b0467e1b2fe8eb00d344c5757ce4199b962b48e1aed9929dbf4f92",
+    "protocol_sha256": "69036fe43d098b6ced45fde8c69e90ee790af2d71865197403600f02311353c5",
+    "rule": "fit coefficients were fitted on the 62 usable assigned fit rows only; external check targets and the 64/32 cap-violating stage are never used"
+  }
+}

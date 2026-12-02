@@ -1,0 +1,159 @@
+{
+  "attrition": {
+    "dropped": {
+      "no_changed_paths": 5
+    },
+    "history_rows": 90,
+    "kept_rows": 85,
+    "repo_data_duplicates": 21,
+    "repo_data_rows": 90,
+    "repo_data_seen": 111
+  },
+  "blocked": true,
+  "blocked_reason": "localization preflight thresholds not met",
+  "cohort": {
+    "conflicts": 15,
+    "pairs": 85,
+    "repositories": 84
+  },
+  "commands": {
+    "run": "python scripts/experiment_aux_path_reranker.py run --out data/natural-cohort-2026-11/aux-path-reranker-experiment.json",
+    "self_check": "python scripts/experiment_aux_path_reranker.py self-check"
+  },
+  "efficiency": {
+    "api_spend_usd": 0.0,
+    "blas_threads": 1,
+    "elapsed_seconds": 29.841286313996534,
+    "peak_rss_kb": 321276,
+    "processes": 1
+  },
+  "generated_at": "2026-12-02T01:28:44.105852+00:00",
+  "guard": {
+    "aggregate_only": true,
+    "dev_ids": 526,
+    "label_join_after_dev_filter": true,
+    "sealed_scored": false,
+    "sealed_split_sha256": "ac0cf887ab45846d3dcdfdc36feb8a2845de7af557fb3ae52fa2f1b287965cda",
+    "test_ids": 147,
+    "test_ids_materialized_with_changed_paths": 0
+  },
+  "inputs": {
+    "history_manifest": {
+      "path": "history-full.json",
+      "sha256": "8ad06f528de09f4e2869e9837d4c269cdcea955c1aba2352fba03d30687c4b93"
+    },
+    "private_table": {
+      "path": "table.json",
+      "sha256": "f18c581b6dc905a4ade6576ee564ef03ebe610fba1eb54b8f527892cdba574dc"
+    },
+    "repo_data": {
+      "path": "repo-data.jsonl",
+      "sha256": "a76f58df6c82d2b5f735b01074720c5b9c370dfcb47ef76024c1e7014d211879"
+    },
+    "sealed_split": {
+      "path": "sealed-split.json",
+      "sha256": "ac0cf887ab45846d3dcdfdc36feb8a2845de7af557fb3ae52fa2f1b287965cda"
+    },
+    "stage_manifest": {
+      "path": "stage-manifest.json",
+      "sha256": "bd19b42ede09b3e6571e2fea34958323b408ef4a2728862e643971014424068b"
+    }
+  },
+  "limits": [
+    "Pair stage not run; reranker was not fitted."
+  ],
+  "preflight": {
+    "blocked": true,
+    "fixed_top5_precision": 0.1084967320261438,
+    "fixed_top5_recall": 0.24348409055712267,
+    "fold_localization": [
+      {
+        "fixed_top5_recall": 0.1898989898989899,
+        "fold": 0,
+        "mean_shortlist_coverage": 0.3303030303030303,
+        "oracle_top5_recall": 0.3303030303030303,
+        "pairs": 17,
+        "tasks": 33
+      },
+      {
+        "fixed_top5_recall": 0.29691358024691356,
+        "fold": 1,
+        "mean_shortlist_coverage": 0.5382716049382716,
+        "oracle_top5_recall": 0.5308641975308642,
+        "pairs": 17,
+        "tasks": 27
+      },
+      {
+        "fixed_top5_recall": 0.17476061076604554,
+        "fold": 2,
+        "mean_shortlist_coverage": 0.32613871635610764,
+        "oracle_top5_recall": 0.32613871635610764,
+        "pairs": 17,
+        "tasks": 32
+      },
+      {
+        "fixed_top5_recall": 0.34464285714285714,
+        "fold": 3,
+        "mean_shortlist_coverage": 0.49330357142857145,
+        "oracle_top5_recall": 0.49330357142857145,
+        "pairs": 17,
+        "tasks": 28
+      },
+      {
+        "fixed_top5_recall": 0.23416342355736294,
+        "fold": 4,
+        "mean_shortlist_coverage": 0.3947935341874736,
+        "oracle_top5_recall": 0.3854140248079642,
+        "pairs": 17,
+        "tasks": 33
+      }
+    ],
+    "mean_shortlist_coverage": 0.4098722802935647,
+    "oracle_top5_precision": 0.2104575163398693,
+    "oracle_top5_recall": 0.40654205931628495,
+    "shortlist_seconds": {
+      "max_seconds": 1.7916026640014024,
+      "n": 170,
+      "p50_seconds": 0.05147123750066385,
+      "p95_seconds": 0.7993531137537491
+    },
+    "tasks": 170,
+    "tasks_with_available_changed_paths": 153,
+    "tasks_with_shortlist_positive": 93,
+    "thresholds": {
+      "mean_shortlist_coverage_min": 0.6,
+      "oracle_top5_recall_min": 0.5,
+      "rule": "if any condition fails, report the blocked hypothesis with aggregate localization counts and do not fit the reranker or pair stage",
+      "runtime_seconds_max": 1800,
+      "tasks_with_available_changed_paths_min": 120,
+      "training_tasks_with_positive_shortlist_fraction_min": 0.7
+    },
+    "training_task_counts": [
+      [
+        120,
+        78
+      ],
+      [
+        126,
+        74
+      ],
+      [
+        121,
+        74
+      ],
+      [
+        125,
+        73
+      ],
+      [
+        120,
+        73
+      ]
+    ],
+    "training_tasks_with_positive_shortlist_fraction": 0.6078431372549019
+  },
+  "protocol_path": "/home/satyal/.t3/worktrees/Project/t3-7d577112-59e85c62f6e127e9/data/natural-cohort-2026-11/aux-path-reranker-protocol.json",
+  "protocol_sha256": "6ff85ab414ddabc7efa9c33ad7a55394ffeebc6b83def5e854453492de22bf47",
+  "protocol_version": "aux-path-reranker-dev-1",
+  "script_sha256": "0ba95a8e8552eb0be911497b6bf3867e4adf12f67e1844bf4041bae95ee6262d"
+}

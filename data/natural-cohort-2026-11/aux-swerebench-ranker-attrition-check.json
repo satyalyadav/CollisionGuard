@@ -1,0 +1,212 @@
+{
+  "amendment": {
+    "frozen_64_32_guard_replaced": true,
+    "id": "A1-attrition",
+    "path": "docs/research/aux-swerebench-ranker-amendment.md",
+    "rule": "fit on every usable assigned fit row; evaluate on every usable assigned check row; keep 64/32 assigned denominators; no replacement, retry, imputation or tuning on check"
+  },
+  "amendment_sha256": "e3a032e110182b8e862b163c5b730f442c4dea707dd8ce4bc3a3d51a5a6d037e",
+  "check": {
+    "coverage": 0.9860421836228288,
+    "fixed": {
+      "all_reference_recall_at_5": 0.35676178660049623,
+      "conditional_in_tree_recall_at_5": 0.3628520225294419,
+      "precision_at_5": 0.2
+    },
+    "learned": {
+      "all_reference_recall_at_5": 0.49313482216708027,
+      "conditional_in_tree_recall_at_5": 0.4953405017921147,
+      "precision_at_5": 0.22580645161290322
+    },
+    "paired": {
+      "all_reference_recall_delta": {
+        "high": 0.28842018196856906,
+        "low": -0.014702233250620346,
+        "n_clusters": 31,
+        "point": 0.13637303556658395,
+        "task_wins": 11,
+        "tasks": 31
+      },
+      "conditional_in_tree_recall_delta": {
+        "high": 0.28678955453149,
+        "low": -0.019969278033794162,
+        "n_clusters": 31,
+        "point": 0.1324884792626728,
+        "task_wins": 11,
+        "tasks": 31
+      }
+    },
+    "runtime": {
+      "fixed": {
+        "max_seconds": 0.09203496699046809,
+        "n": 31,
+        "p50_seconds": 0.01404089700372424,
+        "p95_seconds": 0.038393493996409234
+      },
+      "learned": {
+        "max_seconds": 0.6050896209926577,
+        "n": 31,
+        "p50_seconds": 0.035247754989541136,
+        "p95_seconds": 0.30309648149705026
+      }
+    },
+    "tasks": 31,
+    "tasks_with_in_tree_reference": 31
+  },
+  "commands": {
+    "adapt": "python scripts/adapt_aux_swerebench_stage.py --manifest-sha256 SHA --authorize-adapt write --out-dir derived-20261202",
+    "run": "python scripts/experiment_aux_swerebench_ranker_attrition.py run --stage STAGE --manifest PATH --manifest-sha256 SHA --authorize-run --out PATH",
+    "validate": "python scripts/experiment_aux_swerebench_ranker_attrition.py validate --stage STAGE --manifest PATH --manifest-sha256 SHA --authorize-run"
+  },
+  "denominators": {
+    "assigned_check_tasks": 32,
+    "attrition_counts": {
+      "fit:tree_not_complete": 2,
+      "task_localization_check:tree_not_complete": 1
+    },
+    "check_tasks_with_in_tree_reference": 31,
+    "check_tasks_with_reference": 31,
+    "check_tasks_without_in_tree_reference": 0,
+    "check_tasks_without_reference": 0,
+    "usable_check_tasks": 31
+  },
+  "efficiency": {
+    "api_spend_usd": 0.0,
+    "blas_threads": 1,
+    "check_candidate_seconds_total": 2.4809668109810445,
+    "elapsed_seconds": 9.254250418001902,
+    "fit_seconds": 0.06790025200461969,
+    "peak_rss_kb": 149364,
+    "processes": 1
+  },
+  "generated_at": "2026-12-02T02:50:43.000798+00:00",
+  "limits": [
+    "External development fit/check only; no sealed inputs.",
+    "62 of 64 assigned fit rows and 31 of 32 assigned check rows are usable.",
+    "The three unusable rows are retained as attrition and were never replaced.",
+    "Full tree path inventory is used; no file content or changed path is a feature.",
+    "Check labels are used only for evaluation, not for fitting or threshold selection.",
+    "Stage 2 is not run and is allowed only if the frozen external gate passes."
+  ],
+  "manifest_sha256": "fbed03079f556e6a5517af925a8e8ae2ae6c0f274c4edaa3a6814ffe5adc911c",
+  "model": {
+    "coefficients": [
+      -0.37159086366574834,
+      -0.27154761281123324,
+      0.6937372922647408,
+      -0.21263118886394058,
+      0.15629296625766073,
+      -0.1685118635794366,
+      0.10137159610679916,
+      0.6985153949556968,
+      0.5270653351397626,
+      0.8008013911665505,
+      -1.0298915636642876,
+      0.15943872901661,
+      0.02705061908756071,
+      -0.37049153888696323,
+      -0.8716469711901209,
+      -0.6700345886906094,
+      -0.17103048742430782,
+      -0.08140756309173207
+    ],
+    "differences": 2976,
+    "features": [
+      "char_score",
+      "char_rank_inverse",
+      "name_score",
+      "name_rank_inverse",
+      "path_token_overlap",
+      "basename_token_overlap",
+      "directory_token_overlap",
+      "identifier_match",
+      "explicit_path_match",
+      "kind_source",
+      "kind_test",
+      "kind_docs",
+      "kind_config",
+      "kind_other",
+      "depth_norm",
+      "basename_length_norm",
+      "idf_token_overlap",
+      "path_token_count_norm"
+    ],
+    "scaler_mean": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "scaler_scale": [
+      0.09938674884996648,
+      0.22018973768658928,
+      0.03453938501388214,
+      0.16607025096064004,
+      0.08996805180481487,
+      0.08578651537529132,
+      0.029301245358405847,
+      0.4622874402569843,
+      0.2618174690443214,
+      0.7504478949339206,
+      0.5493153118455346,
+      0.5255565406493908,
+      0.4163977626911479,
+      0.3516474285111362,
+      0.15136031922719756,
+      0.14563414456138452,
+      0.08475307172643604,
+      0.22480577040770694
+    ],
+    "skipped_tasks": 0,
+    "training_tasks": 62
+  },
+  "privacy": {
+    "aggregate_only": true,
+    "binary_model": false,
+    "row_level_outputs": false
+  },
+  "protocol_path": "/home/satyal/.t3/worktrees/Project/t3-finish-collisionguar-f5a648ffe59e8088/data/natural-cohort-2026-11/aux-swerebench-ranker-protocol.json",
+  "protocol_sha256": "25625b8e3aa7f5b01d43525f076bc36df967fc9a9b0dbd0bcb7363f99c7cce69",
+  "protocol_version": "aux-swerebench-ranker-dev-1",
+  "script_sha256": "30c89d73257f1522d3404e9a6014ec4cab775475140d922fd3754b22e2b6149b",
+  "stage": {
+    "acquisition_manifest_sha256": "d98aa016f61d8ff8962b78ade1a5b8e06332d20cc43ab0f1277f0acf48489d42",
+    "acquisition_staged_sha256": "9a529329d9abc3dc646e1c4f866a80ffd2cec2144197fccc85bf83be7a5a5ced",
+    "assigned_check_tasks": 32,
+    "assigned_fit_tasks": 64,
+    "assigned_repositories": 96,
+    "check_attrition": 1,
+    "check_in_tree_positive_tasks": 31,
+    "check_repositories": 31,
+    "check_tasks": 31,
+    "derived_manifest_sha256": "fbed03079f556e6a5517af925a8e8ae2ae6c0f274c4edaa3a6814ffe5adc911c",
+    "fit_attrition": 2,
+    "fit_in_tree_positive_tasks": 62,
+    "fit_repositories": 62,
+    "fit_tasks": 62,
+    "protocol_sha256": "69036fe43d098b6ced45fde8c69e90ee790af2d71865197403600f02311353c5",
+    "rows_sha256": "b3e2ce8518b0467e1b2fe8eb00d344c5757ce4199b962b48e1aed9929dbf4f92",
+    "selection_sha256": "ca970f888818b9627075c495f0c720659311abd62a5288be03e38e02cd66edd4",
+    "usable_repositories": 93
+  },
+  "stage2_gate": {
+    "checked_from_external_check_only": true,
+    "passed": false,
+    "rule": "conditional recall delta interval above zero on at least 16 tasks and nonnegative all-reference point estimate"
+  },
+  "stage2_status": "not_run_until_gate_and_separate_authorization"
+}

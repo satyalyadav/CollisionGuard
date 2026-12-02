@@ -1,0 +1,114 @@
+{
+  "base_commit": "d5b71871d",
+  "cohort": {
+    "changed_paths": "repo-data.jsonl files_a and files_b joined only after excluding every sealed ID; used as training targets and evaluation labels, never candidate features",
+    "conflicts": 15,
+    "cutoff": "git rev-list --first-parent --before=<earlier issue creation> --max-count=1 <anchor>",
+    "eligibility": "canonical dev IDs; both issue creation times precede the earlier PR; both issue texts nonempty and distinct; history record with clone_ok and history_available; repo-data row status ok and not truncated; a first-parent cutoff commit no later than the earlier issue; cutoff tree nonempty; no label used for enrollment",
+    "eligibility_observation": "cutoff tree contains a mean 0.771 of recorded changed paths; 153 of 164 tasks with recorded changes have at least one path in the cutoff tree",
+    "pairs": 90,
+    "prevalence": 0.16666666666666666,
+    "repositories": 89,
+    "tree": "git ls-tree -r --name-only <cutoff commit>"
+  },
+  "commands": {
+    "run": "python scripts/experiment_aux_path_reranker.py run --out data/natural-cohort-2026-11/aux-path-reranker-experiment.json",
+    "self_check": "python scripts/experiment_aux_path_reranker.py self-check"
+  },
+  "created_utc": "2026-12-02T01:20:00Z",
+  "distinction": "fixed inference shortlist plus a dense pointwise reranker trained on touched-path targets with matched hard negatives; not the prior sparse token-by-path full-tree logistic",
+  "features": [
+    "char_score",
+    "char_rank_inverse",
+    "token_score",
+    "token_rank_inverse",
+    "shortlist_rank_inverse",
+    "path_token_overlap",
+    "basename_token_overlap",
+    "directory_token_overlap",
+    "basename_identifier_match",
+    "explicit_path_match",
+    "path_depth_norm",
+    "basename_length_norm",
+    "test_path_indicator",
+    "idf_token_overlap",
+    "path_token_count_norm"
+  ],
+  "folds": {
+    "expected": "18 held-out pairs and 3 conflicts per fold",
+    "groups": "union-find of repository, full task text and normalized issue-title family",
+    "label_use": "labels only balance fold positives; enrollment is label-blind; identical folds for every candidate",
+    "scheme": "StratifiedGroupKFold 5-fold, shuffle seed 0"
+  },
+  "inputs": {
+    "clone_root": "/home/satyal/collisionguard-private/history-full/clones/repos",
+    "history_manifest_path": "/home/satyal/collisionguard-private/history-full/history-full.json",
+    "history_manifest_sha256": "8ad06f528de09f4e2869e9837d4c269cdcea955c1aba2352fba03d30687c4b93",
+    "private_table_path": "/home/satyal/cse-572/Project/data/private/research/natural-cohort-2026-11/table.json",
+    "private_table_sha256": "f18c581b6dc905a4ade6576ee564ef03ebe610fba1eb54b8f527892cdba574dc",
+    "repo_data_path": "/home/satyal/cse-572/Project/data/private/research/natural-cohort-2026-11/repo-data.jsonl",
+    "repo_data_sha256": "a76f58df6c82d2b5f735b01074720c5b9c370dfcb47ef76024c1e7014d211879",
+    "sealed_split_path": "data/natural-cohort-2026-11/sealed-split.json",
+    "sealed_split_sha256": "ac0cf887ab45846d3dcdfdc36feb8a2845de7af557fb3ae52fa2f1b287965cda",
+    "stage_manifest_path": "/home/satyal/cse-572/Project/data/private/research/natural-cohort-2026-11/offline-sol-source/20261130T030953Z/stage-manifest.json",
+    "stage_manifest_sha256": "bd19b42ede09b3e6571e2fea34958323b408ef4a2728862e643971014424068b"
+  },
+  "output": "data/natural-cohort-2026-11/aux-path-reranker-experiment.json",
+  "owner": "aux-path reranker worker",
+  "pair_stage": {
+    "comparators": [
+      "constant",
+      "fixed_shortlist_overlap",
+      "char_top5_overlap",
+      "lexical_cosine",
+      "rerank_overlap"
+    ],
+    "localization": "held-out task top-5 recall and precision for fixed shortlist and reranker, reported separately from pair AP",
+    "metrics": "AP, AP minus prevalence, ROC AUC, 20 percent flag counts/precision/recall, repository paired bootstrap 2000 draws seed 20261203",
+    "primary": "train-fold-selected blend of predicted top-5 overlap and fixed shortlist top-5 overlap; alpha grid [0,0.25,0.5,0.75,1.0], one fitted term per fold, tie picks lower alpha",
+    "success": "a localization gain alone is not success; report whether the pair blend improves over the strongest fixed path and lexical comparator with paired uncertainty",
+    "trigger": "preflight passes"
+  },
+  "preflight_stop": {
+    "mean_shortlist_coverage_min": 0.6,
+    "oracle_top5_recall_min": 0.5,
+    "rule": "if any condition fails, report the blocked hypothesis with aggregate localization counts and do not fit the reranker or pair stage",
+    "runtime_seconds_max": 1800,
+    "tasks_with_available_changed_paths_min": 120,
+    "training_tasks_with_positive_shortlist_fraction_min": 0.7
+  },
+  "privacy": {
+    "aggregate_only": true,
+    "forbidden_outputs": [
+      "pair IDs",
+      "repository names",
+      "task text",
+      "file paths",
+      "commit hashes",
+      "row-level scores",
+      "per-example features"
+    ],
+    "sealed": "test IDs never materialized with labels or changed paths"
+  },
+  "protocol_sha256": "6ff85ab414ddabc7efa9c33ad7a55394ffeebc6b83def5e854453492de22bf47",
+  "protocol_version": "aux-path-reranker-dev-1",
+  "scope": "canonical sealed development IDs only; no sealed labels; no pair outcomes in any public output",
+  "shortlist": {
+    "cap": 20,
+    "char_retrieval": "existing char_wb 3-5 path TF-IDF top 20",
+    "explicit_paths": "slash or dotted file-like mentions resolved by exact or suffix match against the cutoff tree",
+    "fixed_rank": "1/(1+char_rank) + 0.5/(1+token_rank) + 1.0 explicit bonus; sort by (-score, path); take 20",
+    "inference_only": true,
+    "no_labels": true,
+    "token_retrieval": "existing token path overlap top 20"
+  },
+  "status": "frozen before shortlist locality measurement, reranker fitting or pair evaluation",
+  "training": {
+    "candidate_features_label_blind": true,
+    "matched_hard_negatives": "non-touched shortlist candidates ranked by fixed shortlist rank; take max(1, min(positives, 5)) hardest negatives; require at least one positive and one negative",
+    "model": "StandardScaler then LogisticRegression C=0.5, class_weight='balanced', solver='liblinear', max_iter=1000",
+    "no_external_labels": true,
+    "targets": "touched paths from repo-data for tasks in training folds only; labels are used only as targets in the training fold",
+    "training_task_skip": "tasks with no touched path in the shortlist are skipped for fitting and counted"
+  }
+}
