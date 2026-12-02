@@ -1,7 +1,9 @@
 """Pair-level adapter for the development-only pinned hybrid predictor.
 
 Create one adapter per repository commit and reuse it for all its task pairs.
-Outcome records are intentionally not accepted as prediction inputs.
+Outcome records are intentionally not accepted as prediction inputs. Defaults
+preserve the original scores (per-query TF-IDF, Python exact symbols only); the
+cached scorer and multi-language/token matching are explicit opt-ins.
 """
 from pathlib import Path
 
@@ -14,10 +16,25 @@ except ImportError:
 class HybridPairAdapter:
     """Expose one uncalibrated risk score and separate timings per pair."""
 
-    def __init__(self, repo: Path, commit: str, *, top_k: int = 5):
+    def __init__(
+        self,
+        repo: Path,
+        commit: str,
+        *,
+        top_k: int = 5,
+        multi_lang: bool = False,
+        enable_token_symbols: bool = False,
+        scorer: str = 'legacy',
+    ):
         if type(top_k) is not int or top_k <= 0:
             raise ValueError('top_k must be a positive integer')
-        self._index = PinnedIndex(repo, commit)
+        self._index = PinnedIndex(
+            repo,
+            commit,
+            multi_lang=multi_lang,
+            enable_token_symbols=enable_token_symbols,
+            scorer=scorer,
+        )
         self.top_k = top_k
 
     @property

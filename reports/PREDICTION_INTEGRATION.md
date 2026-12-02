@@ -2,7 +2,7 @@
 
 ## Result
 
-A small pair-level adapter is available in `scripts/hybrid_predictor_adapter.py`. It constructs the existing pinned hybrid index once, exposes one uncalibrated risk-ranking score per pair, and returns index and pair prediction times separately. It adds no dependencies and does not change the existing path-only TF-IDF baseline, prediction heuristic, or evaluation runners. The controlled development inputs remain unavailable; no real evaluation or accuracy claim was made, and no sealed outcomes were accessed.
+A small pair-level adapter is available in `scripts/hybrid_predictor_adapter.py`. It constructs the existing pinned hybrid index once, exposes one uncalibrated risk-ranking score per pair, and returns index and pair prediction times separately. It adds no dependencies and does not change the existing path-only TF-IDF baseline, prediction heuristic, or evaluation runners. The cached scorer and multi-language/token matching are explicit opt-ins; their defaults preserve the original per-query TF-IDF and Python exact-symbol behavior. The controlled development inputs remain unavailable; no real evaluation or accuracy claim was made, and no sealed outcomes were accessed.
 
 ## Interface audit
 
