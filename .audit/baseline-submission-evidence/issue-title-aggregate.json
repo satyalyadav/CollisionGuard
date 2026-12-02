@@ -1,0 +1,63 @@
+{
+  "candidate": {
+    "ap_difference_vs_constant": {
+      "high": 0.09225757103416671,
+      "low": -0.009827694235588963,
+      "n_clusters": 90,
+      "n_skipped": 0,
+      "n_valid": 1000,
+      "point": 0.00026709401709401615,
+      "share_a_better": 0.624
+    },
+    "average_precision": {
+      "high": 0.2726278785732446,
+      "low": 0.0874478216529847,
+      "n_clusters": 90,
+      "n_skipped": 0,
+      "n_valid": 1000,
+      "point": 0.15411324786324787
+    },
+    "bootstrap": {
+      "confidence": 0.95,
+      "resamples": 1000,
+      "seed": 20261201,
+      "unit": "connected repository/task groups from evaltools.splits"
+    },
+    "constant_baseline_average_precision": 0.15384615384615385,
+    "fold_seed": 0,
+    "folds": 5,
+    "idf_fit": "both titles from training-fold pairs only",
+    "method": "lowercase word unigram TF-IDF cosine of linked issue titles",
+    "status": "completed"
+  },
+  "evidence": {
+    "body_link_association_recorded": true,
+    "issue_creation_before_earlier_pr_recorded": true,
+    "issue_title_version_at_dispatch_attested": false,
+    "known_stacked_pairs_excluded": 0,
+    "limitations": [
+      "Issue creation before the earlier PR does not establish issue creation before task dispatch.",
+      "Stored issue titles are not versioned at dispatch; later title edits are unknown.",
+      "The pair table does not record stacked-pair or branch-lineage status.",
+      "The cohort is retrospective and overlaps earlier experiments."
+    ],
+    "stacking_or_branch_lineage_recorded": false,
+    "task_dispatch_timestamp_recorded": false
+  },
+  "feasibility": {
+    "clean_groups": 76,
+    "conflict_groups": 14,
+    "connected_groups": 90,
+    "development_pairs_in_split": 526,
+    "eligible_clean_pairs": 77,
+    "eligible_conflicts": 14,
+    "eligible_pairs": 91,
+    "eligible_repositories": 90,
+    "exclusions": {
+      "not_created_before_earlier_pr": 46,
+      "not_two_distinct_body_links": 389
+    }
+  },
+  "protocol": "dev-issue-title-cosine-v1",
+  "scope": "development split only; retrospective issue-created-before-earlier-PR proxy"
+}

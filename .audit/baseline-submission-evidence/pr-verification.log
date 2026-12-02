@@ -1,0 +1,162 @@
+Owner: root reviewer
+Purpose: combined PR 4, 5, and 6 regression suite
+PID: 1494020
+Start: 2026-12-01T09:01:13-07:00
+Deadline: 2026-12-01T09:04:13-07:00
+Checkpoint: none
+
+TF-IDF (leave-one-repository-out)
+synth-001: 0.353 (clean)
+synth-002: 0.333 (conflict)
+synth-003: 0.366 (clean)
+synth-004: 0.558 (conflict)
+synth-005: 0.122 (clean)
+synth-006: 0.534 (conflict)
+synth-007: 0.333 (conflict)
+synth-008: 0.307 (clean)
+Coverage: 8/8 pairs
+
+Logistic regression (leave-one-repository-out)
+synth-001: 0.961 (clean)
+synth-002: 0.773 (conflict)
+synth-003: 0.373 (clean)
+synth-004: 0.933 (conflict)
+synth-005: 0.085 (clean)
+synth-006: 0.526 (conflict)
+synth-007: 0.295 (conflict)
+synth-008: 0.293 (clean)
+Coverage: 8/8 pairs
+natural cohort: 159 frozen development pairs, 40 frozen sealed pairs (manifest 5a55557a2f9c)
+
+DEV stage
+predictor       AP     95% interval    AUC   prec recall     F1  Brier  LogLoss    ECE
+prevalence   0.210   [0.163, 0.267]  0.365  0.258  1.000  0.410    n/a      n/a    n/a
+tfidf        0.398   [0.317, 0.507]  0.574  0.258  1.000  0.410    n/a      n/a    n/a
+logistic     0.325   [0.249, 0.382]  0.550  0.258  1.000  0.410    n/a      n/a    n/a
+boosting     0.353   [0.251, 0.432]  0.544  0.264  0.927  0.411    n/a      n/a    n/a
+pairs 159, conflicts 41, prevalence 0.258 (a constant score earns AP = prevalence)
+boosting settings chosen on development folds: {'n_estimators': 150, 'learning_rate': 0.1, 'max_depth': 2}
+development: 159 frozen, 159 eligible, 0 identical-task exclusions
+sealed_test: 40 frozen, 40 eligible, 0 identical-task exclusions
+development CV records after cross-side task purge: 159 (0 eligible pairs purged)
+wrote /tmp/tmpru3o2m_x/comparison-dev.json
+natural cohort: 159 frozen development pairs, 40 frozen sealed pairs (manifest 9daa5e616f97)
+natural cohort: 159 frozen development pairs, 40 frozen sealed pairs (manifest 9daa5e616f97)
+natural cohort: 159 frozen development pairs, 40 frozen sealed pairs (manifest bab1ceca866a)
+natural cohort: 159 frozen development pairs, 40 frozen sealed pairs (manifest bab1ceca866a)
+natural cohort: 159 frozen development pairs, 40 frozen sealed pairs (manifest 2202328103d7)
+natural cohort: 159 frozen development pairs, 40 frozen sealed pairs (manifest 2202328103d7)
+
+TEST stage
+predictor       AP     95% interval    AUC   prec recall     F1  Brier  LogLoss    ECE
+prevalence   0.225   [0.160, 0.334]  0.500  0.225  1.000  0.367  0.175    0.536  0.033
+tfidf        0.256   [0.255, 0.360]  0.452  0.225  1.000  0.367  0.174    0.534  0.017
+logistic     0.296   [0.245, 0.435]  0.421  0.225  1.000  0.367  0.176    0.537  0.030
+boosting     0.453   [0.389, 0.645]  0.487  0.237  1.000  0.383  0.172    0.528  0.041
+pairs 40, conflicts 9, prevalence 0.225 (a constant score earns AP = prevalence; constant Brier 0.174)
+development: 159 frozen, 159 eligible, 0 identical-task exclusions
+sealed_test: 40 frozen, 40 eligible, 0 identical-task exclusions
+wrote /tmp/tmpu74fgjb1/comparison-test.json
+recorded the run in /tmp/tmpu74fgjb1/ledger.json
+natural cohort: 159 frozen development pairs, 40 frozen sealed pairs (manifest 40db40606190)
+
+DEV stage
+predictor       AP     95% interval    AUC   prec recall     F1  Brier  LogLoss    ECE
+prevalence   0.210   [0.163, 0.267]  0.365  0.258  1.000  0.410    n/a      n/a    n/a
+tfidf        0.398   [0.317, 0.507]  0.574  0.258  1.000  0.410    n/a      n/a    n/a
+logistic     0.325   [0.249, 0.382]  0.550  0.258  1.000  0.410    n/a      n/a    n/a
+boosting     0.353   [0.251, 0.432]  0.544  0.264  0.927  0.411    n/a      n/a    n/a
+pairs 159, conflicts 41, prevalence 0.258 (a constant score earns AP = prevalence)
+boosting settings chosen on development folds: {'n_estimators': 150, 'learning_rate': 0.1, 'max_depth': 2}
+development: 159 frozen, 159 eligible, 0 identical-task exclusions
+sealed_test: 40 frozen, 40 eligible, 0 identical-task exclusions
+development CV records after cross-side task purge: 159 (0 eligible pairs purged)
+wrote /tmp/tmp16693lyc/comparison-dev.json
+
+TEST stage
+predictor       AP     95% interval    AUC   prec recall     F1  Brier  LogLoss    ECE
+prevalence   0.225   [0.160, 0.334]  0.500  0.225  1.000  0.367  0.175    0.536  0.033
+tfidf        0.256   [0.255, 0.360]  0.452  0.225  1.000  0.367  0.174    0.534  0.017
+logistic     0.296   [0.245, 0.435]  0.421  0.225  1.000  0.367  0.176    0.537  0.030
+boosting     0.453   [0.389, 0.645]  0.487  0.237  1.000  0.383  0.172    0.528  0.041
+pairs 40, conflicts 9, prevalence 0.225 (a constant score earns AP = prevalence; constant Brier 0.174)
+development: 159 frozen, 159 eligible, 0 identical-task exclusions
+sealed_test: 40 frozen, 40 eligible, 0 identical-task exclusions
+wrote /tmp/tmp16693lyc/comparison-test.json
+wrote /tmp/tmp16693lyc/r.md
+calibration metrics are unavailable; skipped the calibration plot
+recorded the run in /tmp/tmp16693lyc/ledger.json
+natural cohort: 159 frozen development pairs, 40 frozen sealed pairs (manifest 40db40606190)
+synthetic: 122 frozen development pairs, 36 frozen sealed pairs (manifest 52abad7571dd)
+Synthetic data: this checks the pipeline, not prediction quality.
+
+DEV stage
+predictor       AP     95% interval    AUC   prec recall     F1  Brier  LogLoss    ECE
+prevalence   0.197   [0.136, 0.267]  0.425  0.221  1.000  0.362    n/a      n/a    n/a
+tfidf        0.476   [0.323, 0.626]  0.708  0.536  0.556  0.545    n/a      n/a    n/a
+logistic     0.440   [0.348, 0.600]  0.651  0.571  0.444  0.500    n/a      n/a    n/a
+boosting     0.226   [0.146, 0.313]  0.510  0.263  0.963  0.413    n/a      n/a    n/a
+pairs 122, conflicts 27, prevalence 0.221 (a constant score earns AP = prevalence)
+boosting settings chosen on development folds: {'n_estimators': 100, 'learning_rate': 0.05, 'max_depth': 2}
+development: 122 frozen, 122 eligible, 0 identical-task exclusions
+sealed_test: 36 frozen, 36 eligible, 0 identical-task exclusions
+development CV records after cross-side task purge: 122 (0 eligible pairs purged)
+wrote /tmp/tmpfwz665x2/comparison-dev.json
+
+TEST stage
+predictor       AP     95% interval    AUC   prec recall     F1  Brier  LogLoss    ECE
+prevalence   0.306   [0.205, 0.469]  0.500  0.306  1.000  0.468  0.219    0.635  0.084
+tfidf        0.455   [0.262, 0.645]  0.518  1.000  0.182  0.308  0.218    0.642  0.125
+logistic     0.495   [0.328, 0.671]  0.564  1.000  0.091  0.167  0.217    0.632  0.101
+boosting     0.610   [0.383, 0.854]  0.673  0.286  0.727  0.410  0.220    0.637  0.083
+pairs 36, conflicts 11, prevalence 0.306 (a constant score earns AP = prevalence; constant Brier 0.212)
+development: 122 frozen, 122 eligible, 0 identical-task exclusions
+sealed_test: 36 frozen, 36 eligible, 0 identical-task exclusions
+wrote /tmp/tmpfwz665x2/comparison-test.json
+wrote /tmp/tmpfwz665x2/report.md
+synthetic: 122 frozen development pairs, 36 frozen sealed pairs (manifest 880de69023f5)
+Synthetic data: this checks the pipeline, not prediction quality.
+
+DEV stage
+predictor       AP     95% interval    AUC   prec recall     F1  Brier  LogLoss    ECE
+prevalence   0.197   [0.136, 0.267]  0.425  0.221  1.000  0.362    n/a      n/a    n/a
+tfidf        0.476   [0.323, 0.626]  0.708  0.536  0.556  0.545    n/a      n/a    n/a
+logistic     0.440   [0.348, 0.600]  0.651  0.571  0.444  0.500    n/a      n/a    n/a
+boosting     0.226   [0.146, 0.313]  0.510  0.263  0.963  0.413    n/a      n/a    n/a
+pairs 122, conflicts 27, prevalence 0.221 (a constant score earns AP = prevalence)
+boosting settings chosen on development folds: {'n_estimators': 100, 'learning_rate': 0.05, 'max_depth': 2}
+development: 122 frozen, 122 eligible, 0 identical-task exclusions
+sealed_test: 36 frozen, 36 eligible, 0 identical-task exclusions
+development CV records after cross-side task purge: 122 (0 eligible pairs purged)
+synthetic: 122 frozen development pairs, 36 frozen sealed pairs (manifest a09249385032)
+Synthetic data: this checks the pipeline, not prediction quality.
+
+TEST stage
+predictor       AP     95% interval    AUC   prec recall     F1  Brier  LogLoss    ECE
+prevalence   0.306   [0.205, 0.469]  0.500  0.306  1.000  0.468  0.219    0.635  0.084
+tfidf        0.455   [0.262, 0.645]  0.518  1.000  0.182  0.308  0.218    0.642  0.125
+logistic     0.495   [0.328, 0.671]  0.564  1.000  0.091  0.167  0.217    0.632  0.101
+boosting     0.610   [0.383, 0.854]  0.673  0.286  0.727  0.410  0.220    0.637  0.083
+pairs 36, conflicts 11, prevalence 0.306 (a constant score earns AP = prevalence; constant Brier 0.212)
+development: 122 frozen, 122 eligible, 0 identical-task exclusions
+sealed_test: 36 frozen, 36 eligible, 0 identical-task exclusions
+wrote /tmp/tmpqwldz8u4/comparison-test.json
+wrote /tmp/tmpqwldz8u4/t.md
+{"argv": ["python3", "-c", "raise SystemExit(7)"], "cwd": "/tmp/tmpxgqas6xy", "deadline_at": "2026-12-01T16:01:52.956Z", "duration_seconds": 0.034, "ended_at": "2026-12-01T16:01:47.990Z", "log": "/tmp/tmpxgqas6xy/outputs/pair0-a/jobs/20261201T160147.990Z.json", "pid": 1494912, "returncode": 7, "started_at": "2026-12-01T16:01:47.956Z", "stderr": "", "stderr_base64": "", "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "stdout": "", "stdout_base64": "", "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "timed_out": false}
+{"argv": ["python3", "-c", "raise SystemExit(7)"], "cwd": "/tmp/tmpbj53qzc3", "deadline_at": "2026-12-01T16:02:01.828Z", "duration_seconds": 0.024, "ended_at": "2026-12-01T16:01:56.851Z", "log": "/tmp/tmpbj53qzc3/evidence/outputs/csp-task-cccccccccccccccc/jobs/20261201T160156.852Z.json", "pid": 1497027, "returncode": 7, "started_at": "2026-12-01T16:01:56.828Z", "stderr": "", "stderr_base64": "", "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "stderr_truncated": false, "stdout": "", "stdout_base64": "", "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "stdout_truncated": false, "timed_out": false}
+rule: repositories with hash below 0.2 go to the sealed test set
+dev    93 pairs   19 conflicts    47 repositories  prevalence 0.204
+test   27 pairs   11 conflicts    13 repositories  prevalence 0.407
+13 sealed test repositories listed in repos.txt
+manifest sha256 f8b717df272e41ed6ab2b5e4624f4a1ba7cb4790b5370bbd8aa1bf2688a0058e
+wrote /tmp/tmpx88ocpkd/sealed.json
+rule: repositories with hash below 0.2 go to the sealed test set
+dev    93 pairs   19 conflicts    47 repositories  prevalence 0.204
+test   27 pairs   11 conflicts    13 repositories  prevalence 0.407
+13 sealed test repositories listed in repos.txt
+manifest sha256 a003fd6e9aec7a3bbf5ef990b295b11275b6f711a14155805f9796ad7c7ffa24
+wrote /tmp/tmpx88ocpkd/sealed.json
+----------------------------------------------------------------------
+Ran 393 tests in 70.484s
+
+OK (skipped=1)

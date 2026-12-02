@@ -98,6 +98,12 @@ Tested the product pipeline on the natural cohort. The v0.1 logistic standardize
 
 Tested three feature families. Base-tree shape features lowered AP. AIDev prior-activity features helped only where history existed and did not beat the ensemble. Title TF-IDF with metadata reached AP 0.419 and AUC 0.712, but the gain over the corrected metadata model was small and its interval included zero. None is in the product. Updated the artifact, CLI, model card, product guide and tests; the cross-fitted Brier score is 0.157 against a 0.172 constant baseline. No accuracy claim follows.
 
+### 2026-12-01: Align the repository and prepare the next evidence steps
+
+Fast-forwarded local main to the merged PRs 4-7, then committed the unpushed experiment records: the anchored Sol history collector and offline evaluator, the source-snapshot staging and shard runner, the SWE-rebench external-pair replay pilot, the prestart, issue-followup, locality, task-interaction and learned-footprint experiment results, the strict snapshot staging for the plan-overlap forecaster, and the decision-trail audits. The merged suite passes 467 tests.
+
+The [next-evidence review](docs/research/next-model-evidence.md) ranked three experiments: an external replay test on 999 SWE-rebench same-base pairs, a same-task execution-variance control, and a prospective no-forced-overlap pilot. The [20-pair replay pilot](docs/research/swe-rebench-external-pairs.md) verified the replay machinery twice and found 19 clean merges, zero conflicts, one gitlink exclusion; the 978-pair validation remainder stays locked. The [history collector](docs/research/history-experiment.md) now anchors queries at a first-parent cut (the legacy query overcounted 88 commits across six pilot pairs) and the full 652-pair Sol run is prepared but not submitted. The [hybrid path and function predictor](docs/research/hybrid-prototype-offline-dev.md) was a null: paired AP difference -0.001, interval includes zero. The [prospective phase-2 one-shot](../../.audit/pre-dispatch-submission.tsv) froze ten pairs, dispatched nine tasks, and replayed all ten pairs clean with zero conflicts, so it supports a planner location diagnostic (20 of 25 hits against a 12 of 25 path baseline) but no conflict-rate claim. No accuracy claim follows.
+
 ## Maintaining this log
 
 Record decisions and results, link evidence, distinguish plans from completed work and correct mistakes explicitly. Aim for roughly 500 words; consolidate at phase boundaries.

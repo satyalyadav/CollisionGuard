@@ -1,0 +1,257 @@
+{
+  "boosting": {
+    "grid": [
+      {
+        "average_precision": 0.3702301091625959,
+        "config": {
+          "learning_rate": 0.05,
+          "max_depth": 2,
+          "n_estimators": 100
+        }
+      },
+      {
+        "average_precision": 0.37211988548611513,
+        "config": {
+          "learning_rate": 0.05,
+          "max_depth": 3,
+          "n_estimators": 200
+        }
+      },
+      {
+        "average_precision": 0.3552708888102181,
+        "config": {
+          "learning_rate": 0.1,
+          "max_depth": 2,
+          "n_estimators": 150
+        }
+      }
+    ],
+    "selected": {
+      "learning_rate": 0.05,
+      "max_depth": 3,
+      "n_estimators": 200
+    },
+    "selected_index": 1
+  },
+  "caveats": [
+    "Retrospective co-active PR pairs, not tasks dispatched from a common queue.",
+    "PR titles are written when the PR opens, after coding has started; they proxy the task text.",
+    "Labels are merges of final PR heads; prevalence is not a population base rate.",
+    "Development boosting settings and supervised F1 thresholds use the same fold scores as their summaries, so those development metrics are optimistic.",
+    "Development Brier, log loss and ECE are omitted because boosting selection is not nested inside the calibration folds.",
+    "The sealed-run calibrator uses development-only scores after boosting settings were selected on the same folds; sealed log loss evaluates that full procedure.",
+    "The loader parses one source table containing both sides. Development fitting receives only eligible, purged development rows. Identical-task exclusions use the schema task id; all sealed-side task identities still participate in the development purge. Sealed labels do not enter development fitting, aggregates or artifacts; held-out outcome metrics are computed only after the test run reserves the ledger.",
+    "Pairs whose two task ids are identical remain in full manifest verification but are excluded from development fitting and sealed scoring. The report gives side-specific counts only.",
+    "The cohort was used for earlier cross-validation and for the v0.2 product model, so the sealed split protects against tuning from now on, not against earlier exposure.",
+    "Paired differences across several predictor pairs are exploratory; none is corrected for multiple comparisons."
+  ],
+  "eligibility": {
+    "development": {
+      "eligible_pairs": 520,
+      "frozen_pairs": 526,
+      "identical_task_exclusions": 6
+    }
+  },
+  "generated_at": "2026-12-01T16:22:00.580787+00:00",
+  "input_dev_pairs": 526,
+  "manifest_sha256": "d1461ad2ddce4fddc3173dd3ded10b3ff9de9465c6ff5043e787ba33a5fd6a47",
+  "models": {
+    "boosting": {
+      "ap_interval": {
+        "high": 0.4549543833298969,
+        "low": 0.3052323534235618,
+        "n_clusters": 474,
+        "n_skipped": 0,
+        "n_valid": 1000,
+        "point": 0.37211988548611513
+      },
+      "average_precision": 0.37211988548611513,
+      "conflicts": 123,
+      "confusion": {
+        "f1": 0.4267631103074141,
+        "fn": 5,
+        "fp": 312,
+        "precision": 0.2744186046511628,
+        "recall": 0.959349593495935,
+        "threshold": 0.07641431103055407,
+        "tn": 82,
+        "tp": 118
+      },
+      "pairs": 517,
+      "pr_auc_trapezoid": 0.36803842541720455,
+      "precision_at_recall_0_5": 0.34,
+      "prevalence": 0.2379110251450677,
+      "recall_at_top_20pct": 0.3089430894308943,
+      "repositories": 474,
+      "roc_auc": 0.6419153150922372,
+      "threshold": 0.07641431103055407,
+      "warnings": []
+    },
+    "logistic": {
+      "ap_interval": {
+        "high": 0.3280027218800216,
+        "low": 0.20944097665152547,
+        "n_clusters": 474,
+        "n_skipped": 0,
+        "n_valid": 1000,
+        "point": 0.2591074577425031
+      },
+      "average_precision": 0.2591074577425031,
+      "conflicts": 123,
+      "confusion": {
+        "f1": 0.3858520900321543,
+        "fn": 3,
+        "fp": 379,
+        "precision": 0.24048096192384769,
+        "recall": 0.975609756097561,
+        "threshold": 0.4058215592078643,
+        "tn": 15,
+        "tp": 120
+      },
+      "pairs": 517,
+      "pr_auc_trapezoid": 0.2551904560821406,
+      "precision_at_recall_0_5": 0.2608695652173913,
+      "prevalence": 0.2379110251450677,
+      "recall_at_top_20pct": 0.18699186991869918,
+      "repositories": 474,
+      "roc_auc": 0.516817300152697,
+      "threshold": 0.4058215592078643,
+      "warnings": []
+    },
+    "prevalence": {
+      "ap_interval": {
+        "high": 0.27619232907170654,
+        "low": 0.20268367882445554,
+        "n_clusters": 474,
+        "n_skipped": 0,
+        "n_valid": 1000,
+        "point": 0.2379110251450677
+      },
+      "average_precision": 0.2379110251450677,
+      "conflicts": 123,
+      "confusion": {
+        "f1": 0.38437499999999997,
+        "fn": 0,
+        "fp": 394,
+        "precision": 0.2379110251450677,
+        "recall": 1.0,
+        "threshold": 0.0,
+        "tn": 0,
+        "tp": 123
+      },
+      "pairs": 517,
+      "pr_auc_trapezoid": 0.6189555125725339,
+      "precision_at_recall_0_5": 0.2379110251450677,
+      "prevalence": 0.2379110251450677,
+      "recall_at_top_20pct": 0.0,
+      "repositories": 474,
+      "roc_auc": 0.5,
+      "threshold": 0.0,
+      "warnings": []
+    },
+    "tfidf": {
+      "ap_interval": {
+        "high": 0.35820810488945887,
+        "low": 0.23003988252055604,
+        "n_clusters": 474,
+        "n_skipped": 0,
+        "n_valid": 1000,
+        "point": 0.28151497836454187
+      },
+      "average_precision": 0.28151497836454187,
+      "conflicts": 123,
+      "confusion": {
+        "f1": 0.38437499999999997,
+        "fn": 0,
+        "fp": 394,
+        "precision": 0.2379110251450677,
+        "recall": 1.0,
+        "threshold": 0.0,
+        "tn": 0,
+        "tp": 123
+      },
+      "pairs": 517,
+      "pr_auc_trapezoid": 0.2757874809408984,
+      "precision_at_recall_0_5": 0.2379110251450677,
+      "prevalence": 0.2379110251450677,
+      "recall_at_top_20pct": 0.2601626016260163,
+      "repositories": 474,
+      "roc_auc": 0.5128967025710867,
+      "threshold": 0.0,
+      "warnings": []
+    }
+  },
+  "paired_ap_differences": {
+    "boosting_minus_logistic": {
+      "high": 0.19156240523587653,
+      "low": 0.03558813709403534,
+      "n_clusters": 474,
+      "n_skipped": 0,
+      "n_valid": 1000,
+      "point": 0.11301242774361203,
+      "share_a_better": 0.998
+    },
+    "boosting_minus_prevalence": {
+      "high": 0.204652173243653,
+      "low": 0.07881032792182364,
+      "n_clusters": 474,
+      "n_skipped": 0,
+      "n_valid": 1000,
+      "point": 0.13420886034104743,
+      "share_a_better": 1.0
+    },
+    "boosting_minus_tfidf": {
+      "high": 0.17339188195927197,
+      "low": 0.005020214365469341,
+      "n_clusters": 474,
+      "n_skipped": 0,
+      "n_valid": 1000,
+      "point": 0.09060490712157326,
+      "share_a_better": 0.984
+    },
+    "logistic_minus_prevalence": {
+      "high": 0.08026270201891256,
+      "low": -0.01256050638839999,
+      "n_clusters": 474,
+      "n_skipped": 0,
+      "n_valid": 1000,
+      "point": 0.021196432597435394,
+      "share_a_better": 0.874
+    },
+    "logistic_minus_tfidf": {
+      "high": 0.014974080282960744,
+      "low": -0.06296527619805525,
+      "n_clusters": 474,
+      "n_skipped": 0,
+      "n_valid": 1000,
+      "point": -0.022407520622038768,
+      "share_a_better": 0.106
+    },
+    "tfidf_minus_prevalence": {
+      "high": 0.10560166279622021,
+      "low": 0.006968769279540004,
+      "n_clusters": 474,
+      "n_skipped": 0,
+      "n_valid": 1000,
+      "point": 0.04360395321947416,
+      "share_a_better": 0.99
+    }
+  },
+  "protocol_version": "sealed-comparison-1",
+  "purged_shared_task_pairs": 3,
+  "records": 517,
+  "stage": "dev",
+  "synthetic": false,
+  "thresholds": {
+    "boosting": 0.07641431103055407,
+    "logistic": 0.4058215592078643,
+    "prevalence": 0.0,
+    "tfidf": 0.0
+  },
+  "validation": {
+    "folds": 5,
+    "leakage_audit_passed": true,
+    "scheme": "repository and task grouped k-fold inside purged development rows",
+    "seed": 0
+  }
+}

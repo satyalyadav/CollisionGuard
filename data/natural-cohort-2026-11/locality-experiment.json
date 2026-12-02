@@ -1,0 +1,547 @@
+{
+  "baseline_reproduction": {
+    "artifact": "file-predictor-strict-issue.json",
+    "fields": {
+      "ap": {
+        "absolute_difference": 0.0,
+        "artifact": 0.13977272727272727,
+        "computed": 0.13977272727272727
+      },
+      "auc": {
+        "absolute_difference": 0.0,
+        "artifact": 0.4633569739952718,
+        "computed": 0.4633569739952718
+      },
+      "conflict_intersection_recall_mean": {
+        "absolute_difference": 0.0,
+        "artifact": 0.008333333333333333,
+        "computed": 0.008333333333333333
+      },
+      "conflict_path_recall_mean": {
+        "absolute_difference": 0.0,
+        "artifact": 0.17500000000000002,
+        "computed": 0.17500000000000002
+      },
+      "footprint_recall_available_mean": {
+        "absolute_difference": 0.0,
+        "artifact": 0.19528298475165004,
+        "computed": 0.19528298475165004
+      },
+      "footprint_recall_mean": {
+        "absolute_difference": 0.0,
+        "artifact": 0.1760764554209389,
+        "computed": 0.1760764554209389
+      }
+    },
+    "matches": true,
+    "tolerance": 1e-09
+  },
+  "cohort": {
+    "changed_paths_used_as_features": false,
+    "conflicts": 24,
+    "name": "strict-linked-issue-scored-rows",
+    "pairs": 165,
+    "prevalence": 0.14545454545454545,
+    "repositories": 164,
+    "source": "file-predictor-strict-issue.json",
+    "task_text": "linked issue title and body"
+  },
+  "data_checks": {
+    "duplicate_rows_last_wins": 31,
+    "repo_rows_seen": 196,
+    "scored_pairs": 165,
+    "selected_pairs": 165,
+    "strict_sensitivity_pairs": 106
+  },
+  "frozen": {
+    "anchor_weight": 1.0,
+    "bootstrap_draws": 1000,
+    "bootstrap_seed": 0,
+    "bootstrap_unit": "repository",
+    "confidence": "retrieval score divided by that task's best score",
+    "control": "tfidf_exact",
+    "fallback_directory_depth": 2,
+    "fallback_factor": 0.5,
+    "idf": "log((N + 1) / (df + 1)) + 1",
+    "new_variants": [
+      "idf_weighted",
+      "idf_weighted_dir"
+    ],
+    "overlap": "confidence-weighted Jaccard",
+    "top_k": 5
+  },
+  "generated_at": "2026-11-29T21:27:13+00:00",
+  "limits": [
+    "The 165 rows are the scored strict-issue subset of an existing artifact, so this is a reanalysis of a small, selected cohort, not a new sample.",
+    "Only 24 rows are conflicts, so AP and AUC intervals are wide.",
+    "Task text is the linked issue title and body. Issue bodies can name paths, which favors every lexical method equally.",
+    "Repository trees come from the common base recorded in the private cache; later base drift is not modeled.",
+    "Changed-path lists can be truncated at the source limit; the scored rows exclude flagged truncations but not all coverage loss.",
+    "The two new variants were frozen before outcomes. No weights were tuned after seeing them, and both are reported.",
+    "The actual-path oracle uses changed files and is not deployable.",
+    "Silent failure counts a task when none of its top-five predicted paths is among its changed paths, excluding tasks with an empty changed set.",
+    "This is a local, single-process experiment. It makes no claim about production accuracy or other cohorts."
+  ],
+  "mean_changed_path_coverage": 0.7430573629048415,
+  "methods": {
+    "actual_path_oracle": {
+      "ap": 0.182179744872765,
+      "ap_interval": {
+        "high": 0.32494121373326856,
+        "low": 0.11610959057651693,
+        "n_clusters": 164,
+        "n_skipped": 0,
+        "n_valid": 1000,
+        "point": 0.182179744872765
+      },
+      "ap_lift_over_prevalence": 0.036725199418219556,
+      "auc": 0.6053486997635933,
+      "auc_interval": {
+        "high": 0.7171581392745185,
+        "low": 0.5003082454162081,
+        "n_clusters": 164,
+        "n_skipped": 0,
+        "n_valid": 1000,
+        "point": 0.6053486997635933
+      },
+      "note": "Jaccard of the two actual changed-path sets. Reference ceiling for path-overlap scoring, not a deployable method.",
+      "pr_auc": 0.2021423611913279,
+      "score_mean": 0.05250713484046818,
+      "score_nonzero_rate": 0.2545454545454545
+    },
+    "idf_weighted": {
+      "ap": 0.14460254730211536,
+      "ap_interval": {
+        "high": 0.2464080515605451,
+        "low": 0.09775700122270442,
+        "n_clusters": 164,
+        "n_skipped": 0,
+        "n_valid": 1000,
+        "point": 0.14460254730211536
+      },
+      "ap_lift_over_prevalence": -0.000851998152430089,
+      "auc": 0.4280437352245862,
+      "auc_interval": {
+        "high": 0.5305883340797133,
+        "low": 0.3426809495665879,
+        "n_clusters": 164,
+        "n_skipped": 0,
+        "n_valid": 1000,
+        "point": 0.4280437352245862
+      },
+      "conflict_intersection_recall_mean": 0.0,
+      "conflict_path_recall_mean": 0.041666666666666664,
+      "footprint_recall_available_mean": 0.17283062303059182,
+      "footprint_recall_mean": 0.1571933821058015,
+      "pr_auc": 0.115053662524755,
+      "score_mean": 0.0797018042542447,
+      "score_nonzero_rate": 0.3212121212121212
+    },
+    "idf_weighted_dir": {
+      "ap": 0.1417951201698262,
+      "ap_interval": {
+        "high": 0.26277835180554193,
+        "low": 0.08999304179639811,
+        "n_clusters": 164,
+        "n_skipped": 0,
+        "n_valid": 1000,
+        "point": 0.1417951201698262
+      },
+      "ap_lift_over_prevalence": -0.003659425284719242,
+      "auc": 0.4148936170212766,
+      "auc_interval": {
+        "high": 0.5365980766352343,
+        "low": 0.29538552395879986,
+        "n_clusters": 164,
+        "n_skipped": 0,
+        "n_valid": 1000,
+        "point": 0.4148936170212766
+      },
+      "conflict_intersection_recall_mean": 0.0,
+      "conflict_path_recall_mean": 0.041666666666666664,
+      "footprint_recall_available_mean": 0.17283062303059182,
+      "footprint_recall_mean": 0.1571933821058015,
+      "pr_auc": 0.12415565474358155,
+      "score_mean": 0.13759465871983717,
+      "score_nonzero_rate": 0.6424242424242425
+    },
+    "tfidf_exact": {
+      "ap": 0.13977272727272727,
+      "ap_interval": {
+        "high": 0.21070730143125438,
+        "low": 0.0955148408266329,
+        "n_clusters": 164,
+        "n_skipped": 0,
+        "n_valid": 1000,
+        "point": 0.13977272727272727
+      },
+      "ap_lift_over_prevalence": -0.005681818181818177,
+      "auc": 0.4633569739952718,
+      "auc_interval": {
+        "high": 0.5600966051314142,
+        "low": 0.3774505150022392,
+        "n_clusters": 164,
+        "n_skipped": 0,
+        "n_valid": 1000,
+        "point": 0.4633569739952718
+      },
+      "conflict_intersection_recall_mean": 0.008333333333333333,
+      "conflict_path_recall_mean": 0.17500000000000002,
+      "footprint_recall_available_mean": 0.19528298475165004,
+      "footprint_recall_mean": 0.1760764554209389,
+      "pr_auc": 0.12290637351778656,
+      "score_mean": 0.08593073593073593,
+      "score_nonzero_rate": 0.26666666666666666
+    }
+  },
+  "paired_vs_tfidf_exact": {
+    "idf_weighted": {
+      "ap": {
+        "high": 0.06994212688956125,
+        "low": -0.036563125925808904,
+        "n_clusters": 164,
+        "n_skipped": 0,
+        "n_valid": 1000,
+        "point": 0.004829820029388088,
+        "share_a_better": 0.596
+      },
+      "auc": {
+        "high": 0.05002217060810813,
+        "low": -0.12709567517584275,
+        "n_clusters": 164,
+        "n_skipped": 0,
+        "n_valid": 1000,
+        "point": -0.035313238770685595,
+        "share_a_better": 0.227
+      }
+    },
+    "idf_weighted_dir": {
+      "ap": {
+        "high": 0.08967663593787006,
+        "low": -0.044280164405556974,
+        "n_clusters": 164,
+        "n_skipped": 0,
+        "n_valid": 1000,
+        "point": 0.0020223928970989347,
+        "share_a_better": 0.562
+      },
+      "auc": {
+        "high": 0.08181602562637595,
+        "low": -0.18457740737623862,
+        "n_clusters": 164,
+        "n_skipped": 0,
+        "n_valid": 1000,
+        "point": -0.04846335697399523,
+        "share_a_better": 0.227
+      }
+    },
+    "idf_weighted_dir_vs_idf_weighted": {
+      "ap": {
+        "high": 0.044919970860805486,
+        "low": -0.022939872520775388,
+        "n_clusters": 164,
+        "n_skipped": 0,
+        "n_valid": 1000,
+        "point": -0.002807427132289153,
+        "share_a_better": 0.417
+      },
+      "auc": {
+        "high": 0.10433346774960989,
+        "low": -0.11915325980359524,
+        "n_clusters": 164,
+        "n_skipped": 0,
+        "n_valid": 1000,
+        "point": -0.013150118203309635,
+        "share_a_better": 0.393
+      }
+    }
+  },
+  "protocol_version": "locality-experiment-1",
+  "sensitivity_both_issues_before_first_pr": {
+    "conflicts": 15,
+    "mean_changed_path_coverage": 0.7667276224082472,
+    "methods": {
+      "actual_path_oracle": {
+        "ap": 0.21047564594734408,
+        "ap_interval": {
+          "high": 0.421397520189686,
+          "low": 0.1147204389378489,
+          "n_clusters": 105,
+          "n_skipped": 0,
+          "n_valid": 1000,
+          "point": 0.21047564594734408
+        },
+        "ap_lift_over_prevalence": 0.06896621198507993,
+        "auc": 0.6054945054945055,
+        "auc_interval": {
+          "high": 0.7438789623205742,
+          "low": 0.47976528679653685,
+          "n_clusters": 105,
+          "n_skipped": 0,
+          "n_valid": 1000,
+          "point": 0.6054945054945055
+        },
+        "note": "Jaccard of the two actual changed-path sets. Reference ceiling for path-overlap scoring, not a deployable method.",
+        "pr_auc": 0.2575463115865085,
+        "score_mean": 0.04694441826517298,
+        "score_nonzero_rate": 0.2169811320754717
+      },
+      "idf_weighted": {
+        "ap": 0.15101418497644914,
+        "ap_interval": {
+          "high": 0.28931328157043124,
+          "low": 0.08796092271006264,
+          "n_clusters": 105,
+          "n_skipped": 0,
+          "n_valid": 1000,
+          "point": 0.15101418497644914
+        },
+        "ap_lift_over_prevalence": 0.009504751014184992,
+        "auc": 0.4227106227106227,
+        "auc_interval": {
+          "high": 0.549148917444112,
+          "low": 0.30554759956355704,
+          "n_clusters": 105,
+          "n_skipped": 0,
+          "n_valid": 1000,
+          "point": 0.4227106227106227
+        },
+        "conflict_intersection_recall_mean": 0.0,
+        "conflict_path_recall_mean": 0.06666666666666667,
+        "footprint_recall_available_mean": 0.17211255497760827,
+        "footprint_recall_mean": 0.1643171608265948,
+        "pr_auc": 0.1134878617189938,
+        "score_mean": 0.09143466249864596,
+        "score_nonzero_rate": 0.33962264150943394
+      },
+      "idf_weighted_dir": {
+        "ap": 0.1618431445108401,
+        "ap_interval": {
+          "high": 0.3488252729758841,
+          "low": 0.09066049198845398,
+          "n_clusters": 105,
+          "n_skipped": 0,
+          "n_valid": 1000,
+          "point": 0.1618431445108401
+        },
+        "ap_lift_over_prevalence": 0.02033371054857594,
+        "auc": 0.4549450549450549,
+        "auc_interval": {
+          "high": 0.617314601182604,
+          "low": 0.2939280192517936,
+          "n_clusters": 105,
+          "n_skipped": 0,
+          "n_valid": 1000,
+          "point": 0.4549450549450549
+        },
+        "conflict_intersection_recall_mean": 0.0,
+        "conflict_path_recall_mean": 0.06666666666666667,
+        "footprint_recall_available_mean": 0.17211255497760827,
+        "footprint_recall_mean": 0.1643171608265948,
+        "pr_auc": 0.13861004912469457,
+        "score_mean": 0.1523124619382114,
+        "score_nonzero_rate": 0.6698113207547169
+      },
+      "tfidf_exact": {
+        "ap": 0.14760569531795947,
+        "ap_interval": {
+          "high": 0.270267688763435,
+          "low": 0.08610119047619048,
+          "n_clusters": 105,
+          "n_skipped": 0,
+          "n_valid": 1000,
+          "point": 0.14760569531795947
+        },
+        "ap_lift_over_prevalence": 0.006096261355695326,
+        "auc": 0.4509157509157509,
+        "auc_interval": {
+          "high": 0.5776525950292398,
+          "low": 0.3351633738601824,
+          "n_clusters": 105,
+          "n_skipped": 0,
+          "n_valid": 1000,
+          "point": 0.4509157509157509
+        },
+        "conflict_intersection_recall_mean": 0.013333333333333334,
+        "conflict_path_recall_mean": 0.08,
+        "footprint_recall_available_mean": 0.17596270751777315,
+        "footprint_recall_mean": 0.1643439537220687,
+        "pr_auc": 0.12241395877009086,
+        "score_mean": 0.08587900569032644,
+        "score_nonzero_rate": 0.3018867924528302
+      }
+    },
+    "paired_vs_tfidf_exact": {
+      "idf_weighted": {
+        "ap": {
+          "high": 0.09453963642873416,
+          "low": -0.08029252126421935,
+          "n_clusters": 105,
+          "n_skipped": 0,
+          "n_valid": 1000,
+          "point": 0.0034084896584896662,
+          "share_a_better": 0.526
+        },
+        "auc": {
+          "high": 0.07807377347544041,
+          "low": -0.1581912070848406,
+          "n_clusters": 105,
+          "n_skipped": 0,
+          "n_valid": 1000,
+          "point": -0.028205128205128216,
+          "share_a_better": 0.295
+        }
+      },
+      "idf_weighted_dir": {
+        "ap": {
+          "high": 0.14819617028405668,
+          "low": -0.08358566979974077,
+          "n_clusters": 105,
+          "n_skipped": 0,
+          "n_valid": 1000,
+          "point": 0.014237449192880614,
+          "share_a_better": 0.662
+        },
+        "auc": {
+          "high": 0.17809470936574728,
+          "low": -0.18333123455297654,
+          "n_clusters": 105,
+          "n_skipped": 0,
+          "n_valid": 1000,
+          "point": 0.0040293040293039595,
+          "share_a_better": 0.502
+        }
+      },
+      "idf_weighted_dir_vs_idf_weighted": {
+        "ap": {
+          "high": 0.09293060813749551,
+          "low": -0.022060922800064522,
+          "n_clusters": 105,
+          "n_skipped": 0,
+          "n_valid": 1000,
+          "point": 0.010828959534390947,
+          "share_a_better": 0.675
+        },
+        "auc": {
+          "high": 0.18476661915911627,
+          "low": -0.10541695846950795,
+          "n_clusters": 105,
+          "n_skipped": 0,
+          "n_valid": 1000,
+          "point": 0.032234432234432175,
+          "share_a_better": 0.652
+        }
+      }
+    },
+    "pairs": 106,
+    "prevalence": 0.14150943396226415,
+    "repositories": 105,
+    "silent_failure": {
+      "idf_weighted": {
+        "conflict_pairs": 15,
+        "conflict_pairs_with_any_task_without_relevant_hit": 13,
+        "conflict_pairs_with_both_tasks_without_relevant_hit": 8,
+        "conflict_pairs_with_zero_overlap": 12,
+        "pair_any_silent_rate": 0.8514851485148515,
+        "pair_both_silent_rate": 0.46534653465346537,
+        "pairs_with_any_task_without_relevant_hit": 86,
+        "pairs_with_both_tasks_without_relevant_hit": 47,
+        "pairs_with_footprint": 101,
+        "pairs_with_zero_score_lists": 1,
+        "task_silent_rate": 0.6820512820512821,
+        "task_zero_score_rate": 0.02358490566037736,
+        "tasks_with_changed_footprint": 195,
+        "tasks_with_zero_score_list": 5,
+        "tasks_without_relevant_hit": 133
+      },
+      "idf_weighted_dir": {
+        "conflict_pairs": 15,
+        "conflict_pairs_with_any_task_without_relevant_hit": 13,
+        "conflict_pairs_with_both_tasks_without_relevant_hit": 8,
+        "conflict_pairs_with_zero_overlap": 6,
+        "pair_any_silent_rate": 0.8514851485148515,
+        "pair_both_silent_rate": 0.46534653465346537,
+        "pairs_with_any_task_without_relevant_hit": 86,
+        "pairs_with_both_tasks_without_relevant_hit": 47,
+        "pairs_with_footprint": 101,
+        "pairs_with_zero_score_lists": 1,
+        "task_silent_rate": 0.6820512820512821,
+        "task_zero_score_rate": 0.02358490566037736,
+        "tasks_with_changed_footprint": 195,
+        "tasks_with_zero_score_list": 5,
+        "tasks_without_relevant_hit": 133
+      },
+      "tfidf_exact": {
+        "conflict_pairs": 15,
+        "conflict_pairs_with_any_task_without_relevant_hit": 14,
+        "conflict_pairs_with_both_tasks_without_relevant_hit": 9,
+        "conflict_pairs_with_zero_overlap": 12,
+        "pair_any_silent_rate": 0.8712871287128713,
+        "pair_both_silent_rate": 0.42574257425742573,
+        "pairs_with_any_task_without_relevant_hit": 88,
+        "pairs_with_both_tasks_without_relevant_hit": 43,
+        "pairs_with_footprint": 101,
+        "pairs_with_zero_score_lists": 0,
+        "task_silent_rate": 0.6717948717948717,
+        "task_zero_score_rate": 0.0,
+        "tasks_with_changed_footprint": 195,
+        "tasks_with_zero_score_list": 0,
+        "tasks_without_relevant_hit": 131
+      }
+    }
+  },
+  "silent_failure": {
+    "idf_weighted": {
+      "conflict_pairs": 24,
+      "conflict_pairs_with_any_task_without_relevant_hit": 21,
+      "conflict_pairs_with_both_tasks_without_relevant_hit": 12,
+      "conflict_pairs_with_zero_overlap": 19,
+      "pair_any_silent_rate": 0.8301886792452831,
+      "pair_both_silent_rate": 0.4591194968553459,
+      "pairs_with_any_task_without_relevant_hit": 132,
+      "pairs_with_both_tasks_without_relevant_hit": 73,
+      "pairs_with_footprint": 159,
+      "pairs_with_zero_score_lists": 3,
+      "task_silent_rate": 0.6699346405228758,
+      "task_zero_score_rate": 0.030303030303030304,
+      "tasks_with_changed_footprint": 306,
+      "tasks_with_zero_score_list": 10,
+      "tasks_without_relevant_hit": 205
+    },
+    "idf_weighted_dir": {
+      "conflict_pairs": 24,
+      "conflict_pairs_with_any_task_without_relevant_hit": 21,
+      "conflict_pairs_with_both_tasks_without_relevant_hit": 12,
+      "conflict_pairs_with_zero_overlap": 11,
+      "pair_any_silent_rate": 0.8301886792452831,
+      "pair_both_silent_rate": 0.4591194968553459,
+      "pairs_with_any_task_without_relevant_hit": 132,
+      "pairs_with_both_tasks_without_relevant_hit": 73,
+      "pairs_with_footprint": 159,
+      "pairs_with_zero_score_lists": 3,
+      "task_silent_rate": 0.6699346405228758,
+      "task_zero_score_rate": 0.030303030303030304,
+      "tasks_with_changed_footprint": 306,
+      "tasks_with_zero_score_list": 10,
+      "tasks_without_relevant_hit": 205
+    },
+    "tfidf_exact": {
+      "conflict_pairs": 24,
+      "conflict_pairs_with_any_task_without_relevant_hit": 21,
+      "conflict_pairs_with_both_tasks_without_relevant_hit": 11,
+      "conflict_pairs_with_zero_overlap": 19,
+      "pair_any_silent_rate": 0.8364779874213837,
+      "pair_both_silent_rate": 0.3836477987421384,
+      "pairs_with_any_task_without_relevant_hit": 133,
+      "pairs_with_both_tasks_without_relevant_hit": 61,
+      "pairs_with_footprint": 159,
+      "pairs_with_zero_score_lists": 1,
+      "task_silent_rate": 0.6339869281045751,
+      "task_zero_score_rate": 0.006060606060606061,
+      "tasks_with_changed_footprint": 306,
+      "tasks_with_zero_score_list": 2,
+      "tasks_without_relevant_hit": 194
+    }
+  },
+  "table_sha256": "80b93e885be6c4252e47ec38f3cda07e2fe9a2820e88f765886f3e6a91441b19"
+}

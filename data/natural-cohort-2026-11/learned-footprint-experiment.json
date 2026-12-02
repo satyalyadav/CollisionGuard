@@ -1,0 +1,504 @@
+{
+  "candidate_tree_file_counts": {
+    "pairs": 165,
+    "same_pinned_candidate_tree_used_for_both_tasks_per_pair": true,
+    "task_forecasts": 330,
+    "usable_tracked_blob_paths_per_task": {
+      "maximum": 23463,
+      "mean": 2275.957575757576,
+      "median": 801,
+      "minimum": 8
+    }
+  },
+  "cohort": {
+    "changed_paths_used_as_test_features": false,
+    "conflicts": 24,
+    "pair_conflict_labels_used_to_fit_path_ranker": false,
+    "pairs": 165,
+    "repositories": 164,
+    "source_artifact": "file-predictor-strict-issue.json",
+    "stricter_issue_timing_conflicts": 15,
+    "stricter_issue_timing_pairs": 106,
+    "task_text": "linked issue title and body"
+  },
+  "folds": [
+    {
+      "feature_transform_fit_scope": "training examples in this fold only",
+      "fold": 0,
+      "repository_and_task_leakage_check": "passed",
+      "test_conflicts": 4,
+      "test_pairs": 33,
+      "test_repositories": 32,
+      "train_conflicts": 20,
+      "train_pairs": 132,
+      "train_repositories": 132,
+      "training_path_examples": 5644,
+      "training_path_negative_examples": 4540,
+      "training_path_positive_examples": 1104,
+      "training_tasks_with_available_targets": 231,
+      "training_tasks_without_available_targets": 31,
+      "training_tasks_without_negative_candidates": 0
+    },
+    {
+      "feature_transform_fit_scope": "training examples in this fold only",
+      "fold": 1,
+      "repository_and_task_leakage_check": "passed",
+      "test_conflicts": 3,
+      "test_pairs": 33,
+      "test_repositories": 33,
+      "train_conflicts": 21,
+      "train_pairs": 132,
+      "train_repositories": 131,
+      "training_path_examples": 5559,
+      "training_path_negative_examples": 4500,
+      "training_path_positive_examples": 1059,
+      "training_tasks_with_available_targets": 229,
+      "training_tasks_without_available_targets": 33,
+      "training_tasks_without_negative_candidates": 0
+    },
+    {
+      "feature_transform_fit_scope": "training examples in this fold only",
+      "fold": 2,
+      "repository_and_task_leakage_check": "passed",
+      "test_conflicts": 6,
+      "test_pairs": 33,
+      "test_repositories": 33,
+      "train_conflicts": 18,
+      "train_pairs": 132,
+      "train_repositories": 131,
+      "training_path_examples": 5469,
+      "training_path_negative_examples": 4533,
+      "training_path_positive_examples": 936,
+      "training_tasks_with_available_targets": 228,
+      "training_tasks_without_available_targets": 34,
+      "training_tasks_without_negative_candidates": 0
+    },
+    {
+      "feature_transform_fit_scope": "training examples in this fold only",
+      "fold": 3,
+      "repository_and_task_leakage_check": "passed",
+      "test_conflicts": 5,
+      "test_pairs": 33,
+      "test_repositories": 33,
+      "train_conflicts": 19,
+      "train_pairs": 132,
+      "train_repositories": 131,
+      "training_path_examples": 5765,
+      "training_path_negative_examples": 4607,
+      "training_path_positive_examples": 1158,
+      "training_tasks_with_available_targets": 233,
+      "training_tasks_without_available_targets": 31,
+      "training_tasks_without_negative_candidates": 0
+    },
+    {
+      "feature_transform_fit_scope": "training examples in this fold only",
+      "fold": 4,
+      "repository_and_task_leakage_check": "passed",
+      "test_conflicts": 6,
+      "test_pairs": 33,
+      "test_repositories": 33,
+      "train_conflicts": 18,
+      "train_pairs": 132,
+      "train_repositories": 131,
+      "training_path_examples": 5647,
+      "training_path_negative_examples": 4540,
+      "training_path_positive_examples": 1107,
+      "training_tasks_with_available_targets": 231,
+      "training_tasks_without_available_targets": 31,
+      "training_tasks_without_negative_candidates": 0
+    }
+  ],
+  "frozen_protocol": {
+    "bootstrap": {
+      "draws": 1000,
+      "seed": 20261130,
+      "unit": "repository"
+    },
+    "candidate_methods": [
+      "simple token overlap",
+      "v0.2 character TF-IDF",
+      "learned task-path logistic ranker",
+      "actual changed-path oracle"
+    ],
+    "classifier": "LogisticRegression(C=1.0, max_iter=500, solver=liblinear, class_weight=None)",
+    "cohort": "all rows in file-predictor-strict-issue.json with matching cached data",
+    "conflict_budget": 0.2,
+    "fold_grouping": "repository and exact task text; deterministic group_kfold, not chronological",
+    "fold_seed": 0,
+    "folds": 5,
+    "forecast_overlap": "Jaccard of each method's top-five path sets",
+    "learned_features": "task tokens, path tokens, directory tokens, basename tokens, extension, depth, and learned task-token by path-location-token interactions",
+    "negative_sampling": "up to 20 paths per training task, sampled without replacement from the same cached tree after removing known changed paths; SHA-256 seeded by fold and task-side key",
+    "path_token_limit": 24,
+    "selection_or_tuning": "none; fixed five-fold out-of-fold comparison, no tuned final holdout",
+    "task_text": "linked issue title plus body for each side",
+    "task_token_limit": 32,
+    "temporal_order": "not enforced; training rows may postdate held-out tasks, so this is a retrospective cross-repository transfer diagnostic",
+    "test_inputs": "issue prompt and candidate tree paths only",
+    "top_k": 5,
+    "training_targets": "changed paths present in that training task's cached base tree only",
+    "tree": "recorded common-base blob paths pinned by base_sha; no historical pre-start tree reconstruction"
+  },
+  "generated_at": "2026-11-30T21:26:57+00:00",
+  "limits": [
+    "This reuses the small 165-pair strict-issue subset and is not a fresh sample.",
+    "Repository-grouped five-fold scoring leaves 24 conflict pairs overall; AP and top-20% results have high sampling uncertainty.",
+    "The v0.2 tree is a cached common-base tree pinned by base_sha, not a tree verified at dispatch time.",
+    "Cross-validation is repository-grouped but not chronological. The learned result can use labeled training rows that postdate a test task, so it does not simulate learning only from earlier tasks.",
+    "Issue-body text can include path names; prompt snapshots at dispatch were not verified.",
+    "Negative samples treat unobserved candidate paths as negatives, so changed paths omitted from the source API can create label noise.",
+    "The learned ranker transfers task/path-token relationships across repositories; almost every repository contributes only one pair, so this is not a within-repository historical preference test.",
+    "No final holdout was tuned or used. The independent SWE-rebench pilot remains separate and is not combined with this cohort.",
+    "The actual changed-path oracle uses realized paths and is a retrospective reference, not a forecast method."
+  ],
+  "out_of_fold_metrics": {
+    "conflicts": 24,
+    "methods": {
+      "actual_changed_path_oracle": {
+        "forecast_overlap_average_precision": 0.182179744872765,
+        "forecast_overlap_top_20_percent": {
+          "conflicts_caught": 7,
+          "flagged_pairs_without_splitting_ties": 32,
+          "fraction": 0.2,
+          "maximum_budget_pairs": 33,
+          "precision": 0.21875,
+          "recall": 0.2916666666666667,
+          "total_conflicts": 24
+        },
+        "note": "Jaccard of the two realized changed-path sets; retrospective reference only.",
+        "repository_bootstrap_ap_interval": {
+          "ap_interval": [
+            0.12185367864810373,
+            0.31472774143460147
+          ],
+          "valid_resamples": 1000
+        }
+      },
+      "learned_task_path_logistic": {
+        "changed_path_recall_at_5": {
+          "macro_recall_all_recorded_changed_paths": 0.06156309984347222,
+          "macro_recall_nonempty_changed_paths": 0.06639157826256809,
+          "macro_recall_paths_available_in_tree": 0.09061114915338823,
+          "mean_changed_path_tree_coverage": 0.7430573629048415,
+          "micro_recall_all_recorded_changed_paths": 0.043897216274089934,
+          "micro_recall_paths_available_in_tree": 0.06101190476190476,
+          "task_count": 330,
+          "tasks_with_changed_paths": 306,
+          "tasks_with_changed_paths_available_in_tree": 289
+        },
+        "forecast_overlap_average_precision": 0.1582711007107217,
+        "forecast_overlap_top_20_percent": {
+          "conflicts_caught": 6,
+          "flagged_pairs_without_splitting_ties": 29,
+          "fraction": 0.2,
+          "maximum_budget_pairs": 33,
+          "precision": 0.20689655172413793,
+          "recall": 0.25,
+          "total_conflicts": 24
+        },
+        "repository_bootstrap_ap_interval": {
+          "ap_interval": [
+            0.09569198710940297,
+            0.2560392539090044
+          ],
+          "valid_resamples": 1000
+        }
+      },
+      "simple_token_overlap": {
+        "changed_path_recall_at_5": {
+          "macro_recall_all_recorded_changed_paths": 0.1380322237081379,
+          "macro_recall_nonempty_changed_paths": 0.14885828046956046,
+          "macro_recall_paths_available_in_tree": 0.173613902047782,
+          "mean_changed_path_tree_coverage": 0.7430573629048415,
+          "micro_recall_all_recorded_changed_paths": 0.06156316916488223,
+          "micro_recall_paths_available_in_tree": 0.08556547619047619,
+          "task_count": 330,
+          "tasks_with_changed_paths": 306,
+          "tasks_with_changed_paths_available_in_tree": 289
+        },
+        "forecast_overlap_average_precision": 0.13611399415702694,
+        "forecast_overlap_top_20_percent": {
+          "conflicts_caught": 2,
+          "flagged_pairs_without_splitting_ties": 32,
+          "fraction": 0.2,
+          "maximum_budget_pairs": 33,
+          "precision": 0.0625,
+          "recall": 0.08333333333333333,
+          "total_conflicts": 24
+        },
+        "repository_bootstrap_ap_interval": {
+          "ap_interval": [
+            0.09378708646056304,
+            0.20516324720111956
+          ],
+          "valid_resamples": 1000
+        }
+      },
+      "v0_2_char_tfidf": {
+        "changed_path_recall_at_5": {
+          "macro_recall_all_recorded_changed_paths": 0.1760764554209389,
+          "macro_recall_nonempty_changed_paths": 0.1898863734931694,
+          "macro_recall_paths_available_in_tree": 0.22298749123890835,
+          "mean_changed_path_tree_coverage": 0.7430573629048415,
+          "micro_recall_all_recorded_changed_paths": 0.09261241970021414,
+          "micro_recall_paths_available_in_tree": 0.12872023809523808,
+          "task_count": 330,
+          "tasks_with_changed_paths": 306,
+          "tasks_with_changed_paths_available_in_tree": 289
+        },
+        "forecast_overlap_average_precision": 0.13977272727272727,
+        "forecast_overlap_top_20_percent": {
+          "conflicts_caught": 2,
+          "flagged_pairs_without_splitting_ties": 23,
+          "fraction": 0.2,
+          "maximum_budget_pairs": 33,
+          "precision": 0.08695652173913043,
+          "recall": 0.08333333333333333,
+          "total_conflicts": 24
+        },
+        "repository_bootstrap_ap_interval": {
+          "ap_interval": [
+            0.09663641903867336,
+            0.2096771053184944
+          ],
+          "valid_resamples": 1000
+        }
+      }
+    },
+    "paired_ap_difference_vs_v0_2": {
+      "actual_changed_path_oracle": {
+        "ap_difference_interval": [
+          -0.013072679495722911,
+          0.14536504598304506
+        ],
+        "ap_difference_vs_v0_2": 0.05315423384596574,
+        "valid_resamples": 1000
+      },
+      "learned_task_path_logistic": {
+        "ap_difference_interval": [
+          -0.03000302152094758,
+          0.07751546610399576
+        ],
+        "ap_difference_vs_v0_2": 0.01801867762542411,
+        "valid_resamples": 1000
+      },
+      "simple_token_overlap": {
+        "ap_difference_interval": [
+          -0.039388208998326485,
+          0.02697052935537883
+        ],
+        "ap_difference_vs_v0_2": -0.0040655960759749,
+        "valid_resamples": 1000
+      }
+    },
+    "pairs": 165,
+    "prevalence": 0.14545454545454545,
+    "repositories": 164
+  },
+  "output_scope": "aggregate only; no prompts, repository names, instance IDs, file paths, per-pair predictions, or model coefficients",
+  "protocol_sha256": "91bfdd387be3d2d34186e062c2f18c41f4844f23120005ba8b98197e9db8e159",
+  "protocol_version": "learned-footprint-experiment-1",
+  "run_checks": [
+    {
+      "command": ".venv/bin/python scripts/experiment_learned_footprint.py --self-check",
+      "result": "passed"
+    },
+    {
+      "command": "timeout --signal=TERM --kill-after=10s 1800s env OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 .venv/bin/python scripts/experiment_learned_footprint.py",
+      "result": "passed"
+    },
+    {
+      "command": ".venv/bin/python -m json.tool data/natural-cohort-2026-11/learned-footprint-experiment.json",
+      "result": "passed"
+    }
+  ],
+  "runtime_seconds": 384.337,
+  "script_sha256": "be8b66753a4207fed28f37175267aa31533eed9d883c344bf6afcfe53dbbf25b",
+  "source_and_tree_checks": {
+    "all_candidate_tree_counts_match_v0_2_artifact": true,
+    "all_changed_path_lists_match_v0_2_artifact": true,
+    "all_selected_cache_rows_ok_and_untruncated": true,
+    "all_v0_2_top_five_forecasts_recomputed_exactly": true,
+    "base_tree_sources": {
+      "compare-merge-base": 164,
+      "local-git": 1
+    },
+    "cache_rows_seen": 196,
+    "candidate_tree_inventory_sha256": "9bd76607fa58c615d8883928163b7546546daa2206bbf75ef36e7ed8b67c46a4",
+    "duplicate_fetch_variant_counts": {
+      "ids_with_any_duplicate_version_change": 30,
+      "ids_with_base_sha_variants": 3,
+      "ids_with_changed_path_variants": 1,
+      "ids_with_tree_path_variants": 3
+    },
+    "duplicate_rows_last_wins": 31,
+    "existing_evaluator_last_row_wins_rule_used": true,
+    "final_selected_rows_match_artifact_targets_and_tree_counts": true,
+    "selected_rows": 165,
+    "source_types": {
+      "github-rest": 165
+    },
+    "v0_2_reproduction_metrics": {
+      "actual_overlap_ap": 0.182179744872765,
+      "average_precision": 0.13977272727272727,
+      "mean_changed_path_coverage": 0.7430573629048415,
+      "mean_recall_at_k": 0.1760764554209389,
+      "mean_recall_at_k_available_paths": 0.19528298475165004
+    },
+    "v0_2_reproduction_tolerance": 1e-12
+  },
+  "source_digests": {
+    "candidate_tree_inventory_sha256": "9bd76607fa58c615d8883928163b7546546daa2206bbf75ef36e7ed8b67c46a4",
+    "private_table_file_sha256": "f18c581b6dc905a4ade6576ee564ef03ebe610fba1eb54b8f527892cdba574dc",
+    "repo_data_jsonl_sha256": "a76f58df6c82d2b5f735b01074720c5b9c370dfcb47ef76024c1e7014d211879",
+    "v0_2_artifact_sha256": "bc871f0378f1b04a1f460ba81b2f38b30a4ae4cb7c87f9671ad4dcdff1c879f5"
+  },
+  "stricter_issue_timing_sensitivity": {
+    "conflicts": 15,
+    "methods": {
+      "actual_changed_path_oracle": {
+        "forecast_overlap_average_precision": 0.21047564594734408,
+        "forecast_overlap_top_20_percent": {
+          "conflicts_caught": 5,
+          "flagged_pairs_without_splitting_ties": 21,
+          "fraction": 0.2,
+          "maximum_budget_pairs": 21,
+          "precision": 0.23809523809523808,
+          "recall": 0.3333333333333333,
+          "total_conflicts": 15
+        },
+        "note": "Jaccard of the two realized changed-path sets; retrospective reference only.",
+        "repository_bootstrap_ap_interval": {
+          "ap_interval": [
+            0.10642135642135642,
+            0.4313075813075813
+          ],
+          "valid_resamples": 1000
+        }
+      },
+      "learned_task_path_logistic": {
+        "changed_path_recall_at_5": {
+          "macro_recall_all_recorded_changed_paths": 0.06645327942497754,
+          "macro_recall_nonempty_changed_paths": 0.07224664224664225,
+          "macro_recall_paths_available_in_tree": 0.08794959473150962,
+          "mean_changed_path_tree_coverage": 0.7667276224082472,
+          "micro_recall_all_recorded_changed_paths": 0.050997782705099776,
+          "micro_recall_paths_available_in_tree": 0.06524822695035461,
+          "task_count": 212,
+          "tasks_with_changed_paths": 195,
+          "tasks_with_changed_paths_available_in_tree": 188
+        },
+        "forecast_overlap_average_precision": 0.17685084621756197,
+        "forecast_overlap_top_20_percent": {
+          "conflicts_caught": 4,
+          "flagged_pairs_without_splitting_ties": 16,
+          "fraction": 0.2,
+          "maximum_budget_pairs": 21,
+          "precision": 0.25,
+          "recall": 0.26666666666666666,
+          "total_conflicts": 15
+        },
+        "repository_bootstrap_ap_interval": {
+          "ap_interval": [
+            0.09340693630107169,
+            0.32689915966386557
+          ],
+          "valid_resamples": 1000
+        }
+      },
+      "simple_token_overlap": {
+        "changed_path_recall_at_5": {
+          "macro_recall_all_recorded_changed_paths": 0.13183066381491088,
+          "macro_recall_nonempty_changed_paths": 0.14332359348082618,
+          "macro_recall_paths_available_in_tree": 0.15850667260241727,
+          "mean_changed_path_tree_coverage": 0.7667276224082472,
+          "micro_recall_all_recorded_changed_paths": 0.06984478935698447,
+          "micro_recall_paths_available_in_tree": 0.08936170212765958,
+          "task_count": 212,
+          "tasks_with_changed_paths": 195,
+          "tasks_with_changed_paths_available_in_tree": 188
+        },
+        "forecast_overlap_average_precision": 0.13872853986061534,
+        "forecast_overlap_top_20_percent": {
+          "conflicts_caught": 1,
+          "flagged_pairs_without_splitting_ties": 18,
+          "fraction": 0.2,
+          "maximum_budget_pairs": 21,
+          "precision": 0.05555555555555555,
+          "recall": 0.06666666666666667,
+          "total_conflicts": 15
+        },
+        "repository_bootstrap_ap_interval": {
+          "ap_interval": [
+            0.07818172521347855,
+            0.2578316861335729
+          ],
+          "valid_resamples": 1000
+        }
+      },
+      "v0_2_char_tfidf": {
+        "changed_path_recall_at_5": {
+          "macro_recall_all_recorded_changed_paths": 0.1643439537220687,
+          "macro_recall_nonempty_changed_paths": 0.17867137532860802,
+          "macro_recall_paths_available_in_tree": 0.19842603188174418,
+          "mean_changed_path_tree_coverage": 0.7667276224082472,
+          "micro_recall_all_recorded_changed_paths": 0.10532150776053215,
+          "micro_recall_paths_available_in_tree": 0.1347517730496454,
+          "task_count": 212,
+          "tasks_with_changed_paths": 195,
+          "tasks_with_changed_paths_available_in_tree": 188
+        },
+        "forecast_overlap_average_precision": 0.14760569531795947,
+        "forecast_overlap_top_20_percent": {
+          "conflicts_caught": 2,
+          "flagged_pairs_without_splitting_ties": 15,
+          "fraction": 0.2,
+          "maximum_budget_pairs": 21,
+          "precision": 0.13333333333333333,
+          "recall": 0.13333333333333333,
+          "total_conflicts": 15
+        },
+        "repository_bootstrap_ap_interval": {
+          "ap_interval": [
+            0.08571428571428572,
+            0.262959988317757
+          ],
+          "valid_resamples": 1000
+        }
+      }
+    },
+    "paired_ap_difference_vs_v0_2": {
+      "actual_changed_path_oracle": {
+        "ap_difference_interval": [
+          -0.04096861422538203,
+          0.24638604204858813
+        ],
+        "ap_difference_vs_v0_2": 0.07710842384008192,
+        "valid_resamples": 1000
+      },
+      "learned_task_path_logistic": {
+        "ap_difference_interval": [
+          -0.07012216325822627,
+          0.1393404381904199
+        ],
+        "ap_difference_vs_v0_2": 0.025316416265085982,
+        "valid_resamples": 1000
+      },
+      "simple_token_overlap": {
+        "ap_difference_interval": [
+          -0.08975151832294684,
+          0.052161172161172165
+        ],
+        "ap_difference_vs_v0_2": -0.010155771551680565,
+        "valid_resamples": 1000
+      }
+    },
+    "pairs": 106,
+    "prevalence": 0.14150943396226415,
+    "repositories": 105
+  },
+  "table_sha256": "80b93e885be6c4252e47ec38f3cda07e2fe9a2820e88f765886f3e6a91441b19",
+  "timing_classification": "retrospective_comparable_diagnostic",
+  "timing_note": "The issue timestamps predate the PR openings in the selected cohort, but the cached candidate trees are the merge-base trees recorded for each pair of PR heads. The cache does not reconstruct the exact repository tree at issue creation or dispatch, and the issue-body revision at dispatch is unverified. The repository-grouped folds are not chronological, so training rows can postdate held-out tasks. The results compare methods on identical recorded rows and pinned cached trees; they do not establish a deployable pre-start improvement.",
+  "training_timing": "repository groups are held out, but folds are not time-ordered; some learned-model training rows may postdate their held-out tasks"
+}
