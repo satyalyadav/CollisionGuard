@@ -1,5 +1,8 @@
 # Planner reranking ablation protocol
 
+> Historical protocol only. It was never run. No planner, LLM judge or
+> external-model component is part of CollisionGuard inference. It is archived
+> for provenance and must not be restarted without a new scope decision.
 Research note, 1 December 2026 UTC. Status: frozen before any model call. Execution status: not started. No sample file, shortlist, model call, score file, or evaluation exists. This is one exploratory development round. It compares a lexical file-retrieval overlap score with a model reranking overlap score on the same matched development rows. It is not a conflict predictor and does not use sealed evaluation data.
 
 ## Preflight state at stop
