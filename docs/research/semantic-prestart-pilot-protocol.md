@@ -1,8 +1,9 @@
 # Pre-start semantic embedding pilot protocol
 
-Status: pre-outcome amendment. This revision is frozen before the fixed cohort
-evaluation. No real cohort rows, labels, or archives have been read for this
-semantic study.
+Status: pre-outcome amendment frozen in commit `1210a2388`. One fixed cohort
+evaluation has since completed under this protocol; see the
+[results report](semantic-prestart-pilot-results.md). At freeze time, no real
+cohort rows, labels, or archives had been read for this semantic study.
 
 ## Question and scope
 
