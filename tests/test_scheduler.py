@@ -202,6 +202,19 @@ class TestSimulateSchedulingCLI(unittest.TestCase):
         self.assertIn("select predictors", caveat)
         self.assertNotIn("development-fit", " ".join(simulate_scheduling._caveats_for_source("synthetic")))
 
+    def test_terminal_prints_natural_caveat_with_stub_loader(self):
+        records = _make_records([1, 0])
+        scores = {"fixture": [0.9, 0.1]}
+        stdout = io.StringIO()
+        with patch.object(
+            simulate_scheduling,
+            "load_natural_results",
+            return_value=(records, scores, "natural-title fixture"),
+        ), redirect_stdout(stdout):
+            simulate_scheduling.main(["--source", "natural-title", "--budgets", "0.5"])
+
+        self.assertIn(simulate_scheduling.NATURAL_SCORE_CAVEAT, stdout.getvalue())
+
     def test_production_loader_rejects_a_self_consistent_alternate_manifest(self):
         _, manifest = _make_synthetic_manifest()
         with tempfile.TemporaryDirectory() as tmp:

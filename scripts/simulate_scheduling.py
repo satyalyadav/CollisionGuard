@@ -314,6 +314,8 @@ def main(argv: list[str] | None = None) -> None:
 
     print(f"Source: {source_desc}")
     print(format_summary_table(report))
+    if args.source.startswith("natural-"):
+        print(f"\nCaveat: {NATURAL_SCORE_CAVEAT}")
 
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)
