@@ -30,11 +30,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from evaltools.report import evaluate 
+from evaltools.report import evaluate
 from evaltools.schema import normalize_records
 from file_predictor import predict_files_tfidf
-from hybrid_file_predictor import PinnedIndex 
-from hybrid_predictor_adapter import HybridPairAdapter 
+from hybrid_file_predictor import PinnedIndex
+from hybrid_predictor_adapter import HybridPairAdapter
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -46,43 +46,71 @@ def _git(repo: Path, *args: str) -> str:
     ).stdout.decode("utf-8").strip()
 
 
-def _uncached_pair_predict(paths: list[str], task_a: str, task_b: str, top_k: int = 5) -> float:
+def _uncached_pair_predict(paths: list[str], task_a: str, task_b: str, top_k: int = 5) -> tuple[float, float]:
     start = time.perf_counter()
     ra = predict_files_tfidf(task_a, paths, top_k=len(paths))[:top_k]
     rb = predict_files_tfidf(task_b, paths, top_k=len(paths))[:top_k]
     left = {p for p, s in ra if s > 0}
     right = {p for p, s in rb if s > 0}
-    _ = len(left & right) / len(left | right) if (left | right) else 0.0
-    return time.perf_counter() - start
+    risk = len(left & right) / len(left | right) if (left | right) else 0.0
+    return time.perf_counter() - start, risk
 
 
 def benchmark_repo_speed(repo: Path, commit: str, pairs: list[tuple[str, str]], repeats: int = 3) -> dict[str, Any]:
-    """Compare uncached path TF-IDF vs. cached PinnedIndex using interleaved trials."""
-    index = PinnedIndex(repo, commit)
-    paths = list(index.paths)
+    """Compare uncached path TF-IDF, legacy scores, and the cached scorer.
+
+    All variants use the same pairs, top-k and positive-evidence Jaccard rule.
+    The first pair is run once per index as a warm-up before timed trials.
+    """
+    legacy = PinnedIndex(repo, commit)
+    cached = PinnedIndex(repo, commit, scorer="cached")
+    paths = list(cached.paths)
+
+    warm_a, warm_b = pairs[0]
+    legacy.predict_pair(warm_a, warm_b, top_k=5)
+    cached.predict_pair(warm_a, warm_b, top_k=5)
 
     uncached_times: list[float] = []
+    legacy_times: list[float] = []
     cached_times: list[float] = []
+    legacy_risk_matches = 0
+    cached_risk_matches = 0
+    compared = 0
     for _ in range(repeats):
         for task_a, task_b in pairs:
-            uncached_times.append(_uncached_pair_predict(paths, task_a, task_b, top_k=5))
-            res = index.predict_pair(task_a, task_b, top_k=5)
-            cached_times.append(res["prediction_seconds"])
+            uncached_seconds, uncached_risk = _uncached_pair_predict(paths, task_a, task_b, top_k=5)
+            legacy_result = legacy.predict_pair(task_a, task_b, top_k=5)
+            cached_result = cached.predict_pair(task_a, task_b, top_k=5)
+            uncached_times.append(uncached_seconds)
+            legacy_times.append(legacy_result["prediction_seconds"])
+            cached_times.append(cached_result["prediction_seconds"])
+            compared += 1
+            legacy_risk_matches += int(legacy_result["risk_score"] == uncached_risk)
+            cached_risk_matches += int(cached_result["risk_score"] == legacy_result["risk_score"])
 
     mean_uncached = sum(uncached_times) / len(uncached_times)
+    mean_legacy = sum(legacy_times) / len(legacy_times)
     mean_cached = sum(cached_times) / len(cached_times)
-    amortized_cached = (index.index_seconds / len(pairs)) + mean_cached
+    amortized_cached = (cached.index_seconds / len(pairs)) + mean_cached
     return {
         "repo": str(repo),
         "commit": commit,
         "indexed_paths": len(paths),
-        "indexed_symbol_files": len(index.symbols),
+        "indexed_symbol_files": len(cached.symbols),
         "pair_queries": len(pairs) * repeats,
-        "index_seconds": index.index_seconds,
+        "warmup_queries": 1,
+        "legacy_index_seconds": legacy.index_seconds,
+        "cached_index_seconds": cached.index_seconds,
         "uncached_path_mean_seconds": mean_uncached,
-        "cached_hybrid_mean_seconds": mean_cached,
+        "legacy_pair_mean_seconds": mean_legacy,
+        "cached_pair_mean_seconds": mean_cached,
         "cached_amortized_per_pair_seconds": amortized_cached,
         "query_speedup_vs_uncached": mean_uncached / max(mean_cached, 1e-12),
+        "cached_speedup_vs_legacy": mean_legacy / max(mean_cached, 1e-12),
+        "legacy_vs_uncached_risk_matches": f"{legacy_risk_matches}/{compared}",
+        "cached_vs_legacy_risk_matches": f"{cached_risk_matches}/{compared}",
+        "legacy_scorer": legacy.scorer,
+        "cached_scorer": cached.scorer,
     }
 
 
@@ -291,11 +319,18 @@ def main(argv: list[str] | None = None) -> None:
     print("=== CollisionGuard Repo Speed Benchmark ===")
     print(
         f"paths={speed['indexed_paths']} symbol_files={speed['indexed_symbol_files']} "
-        f"index={speed['index_seconds'] * 1000:.1f}ms | "
+        f"index(legacy/cached)={speed['legacy_index_seconds'] * 1000:.1f}/"
+        f"{speed['cached_index_seconds'] * 1000:.1f}ms | "
         f"uncached={speed['uncached_path_mean_seconds'] * 1000:.2f}ms/pair | "
-        f"cached={speed['cached_hybrid_mean_seconds'] * 1000:.2f}ms/pair "
-        f"({speed['query_speedup_vs_uncached']:.1f}x faster query, "
+        f"legacy={speed['legacy_pair_mean_seconds'] * 1000:.2f}ms/pair | "
+        f"cached={speed['cached_pair_mean_seconds'] * 1000:.2f}ms/pair "
+        f"({speed['query_speedup_vs_uncached']:.1f}x vs uncached, "
+        f"{speed['cached_speedup_vs_legacy']:.1f}x vs legacy, "
         f"amortized={speed['cached_amortized_per_pair_seconds'] * 1000:.2f}ms/pair)"
+    )
+    print(
+        f"risk matches: legacy-vs-uncached={speed['legacy_vs_uncached_risk_matches']} "
+        f"cached-vs-legacy={speed['cached_vs_legacy_risk_matches']} (warm, matched inputs)"
     )
 
     print("\n=== Multi-Language Symbol Ablation (Synthetic 6-Pair Fixture) ===")
@@ -324,4 +359,3 @@ def main(argv: list[str] | None = None) -> None:
 
 if __name__ == "__main__":
     main()
-

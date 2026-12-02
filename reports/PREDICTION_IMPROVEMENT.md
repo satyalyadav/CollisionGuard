@@ -24,6 +24,10 @@ Example (task arguments must themselves be pre-execution descriptions):
 
 The prediction API accepts only the two descriptions, top-k, and a repository index pinned to a commit. Labels, changed paths, patches, merge results and planner records are not prediction inputs. This enforces input separation at the API but cannot prove a caller supplied a truly pre-execution commit or uncontaminated task text. The frozen prospective planner protocol and sealed-test boundary remain unchanged.
 
+### Optional fast and multi-language modes
+
+PR #9 adds three explicit opt-ins; defaults preserve the original behavior above. `scorer='cached'` fits path TF-IDF on file paths only and reuses it across queries. It is faster on repeated queries, but it is a versioned mode, **not** score-equivalent to the legacy per-query fit (the task is no longer in the TF-IDF corpus), so scores and rankings can change. `multi_lang=True` adds best-effort Go and JS/TS declaration extraction. It is regex-based, filters comments and string/template literals, and accepts aliases, generic declarations, and typed/generic arrow functions; it still does not follow re-exports, decorators, build tags, or declarations created inside expressions. `enable_token_symbols=True` adds experimental snake_case/camelCase token matching; it can yield false positives on generic multi-word names, so keep it off for comparable baselines. Python-only indexing retains its original fail-fast behavior above the 64 MiB batch cap; multi-language indexing splits the same reads into bounded `cat-file --batch` chunks instead. `scripts/benchmark_hybrid_predictor.py` measures uncached, legacy, and cached pair predictions on matched warm inputs and prints risk-agreement counts. Its optional ParallACT section runs only with an explicit clone directory and was not run here.
+
 ## Synthetic development smoke
 
 Run `.venv/bin/python scripts/evaluate_hybrid_synthetic.py`. It builds a new temporary repository with 15 tiny Python files and four invented pairs (two positive, two negative), with explicitly invented file and function annotations. These targets are used only to score predictions. The raw tasks contain both file and function names; the stripped run uses the existing path-removal helper. File recall averages across eight task sides; function recall counts whether the named function occurs in a top-five predicted file's matched declarations. AP and ROC-AUC are across four fixture pairs. The existing path comparator uses the historical evaluator's unfiltered top-five Jaccard; the hybrid uses positive-evidence top-five Jaccard. These different overlap rules are part of the compared methods and should be ablated on real data.
@@ -49,6 +53,8 @@ Index construction took 80.6 ms in this single run. Timings cover ranking two ta
 - `scripts/hybrid_file_predictor.py`: pinned index, symbol matching and pair prediction.
 - `scripts/evaluate_hybrid_synthetic.py`: reproducible invented-fixture smoke comparison.
 - `tests/test_hybrid_file_predictor.py`: AST, matching, malformed/missing checkout files, tie order, pin isolation, ambient Git redirection, aggregate batch size limits, API boundary, empties and output/timing checks.
+- `tests/test_fast_hybrid_predictor.py`: legacy-score equivalence, opt-in cached/multi-language/token modes, literal and comment decoys, generic/typed extractors, batch chunking, and benchmark schema checks.
+- `scripts/benchmark_hybrid_predictor.py`: matched-input speed and synthetic ablation benchmark; optional real-data section is gated behind an explicit directory.
 - `reports/PREDICTION_IMPROVEMENT.md`: this report.
 
 Focused tests passed: 7 hybrid, 24 existing file predictor/evaluator, 9 prospective planner, and 6 natural file predictor tests. The synthetic comparison completed. These checks cannot prove task text provenance or substitute for an approved real-data evaluation.
