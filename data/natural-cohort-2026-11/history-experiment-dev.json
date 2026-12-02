@@ -1,0 +1,246 @@
+{
+  "attrition": {
+    "coverage_of_product": 0.980276134122288,
+    "duplicate_pair_ids": 0,
+    "duplicate_records_rejected": 0,
+    "history_records": 507,
+    "product_pairs": 507,
+    "product_without_usable_history": 10,
+    "rejected": {
+      "collection_error": 2,
+      "no_anchor": 8
+    },
+    "sealed_test_records_excluded": 145,
+    "table_pairs": 526,
+    "usable_conflicts": 113,
+    "usable_pairs": 497,
+    "usable_prevalence": 0.22736418511066397,
+    "usable_repositories": 457
+  },
+  "cohort": {
+    "conflicts": 113,
+    "folds_used": 5,
+    "pairs": 497,
+    "prevalence": 0.22736418511066397,
+    "repositories": 457
+  },
+  "folds": [
+    {
+      "fold": 0,
+      "repositories_disjoint": true,
+      "test_conflicts": 14,
+      "test_pairs": 96,
+      "test_repositories": 92,
+      "training_conflicts": 99,
+      "training_pairs": 401,
+      "training_repositories": 365
+    },
+    {
+      "fold": 1,
+      "repositories_disjoint": true,
+      "test_conflicts": 22,
+      "test_pairs": 99,
+      "test_repositories": 91,
+      "training_conflicts": 91,
+      "training_pairs": 398,
+      "training_repositories": 366
+    },
+    {
+      "fold": 2,
+      "repositories_disjoint": true,
+      "test_conflicts": 31,
+      "test_pairs": 100,
+      "test_repositories": 91,
+      "training_conflicts": 82,
+      "training_pairs": 397,
+      "training_repositories": 366
+    },
+    {
+      "fold": 3,
+      "repositories_disjoint": true,
+      "test_conflicts": 24,
+      "test_pairs": 101,
+      "test_repositories": 91,
+      "training_conflicts": 89,
+      "training_pairs": 396,
+      "training_repositories": 366
+    },
+    {
+      "fold": 4,
+      "repositories_disjoint": true,
+      "test_conflicts": 22,
+      "test_pairs": 101,
+      "test_repositories": 92,
+      "training_conflicts": 91,
+      "training_pairs": 396,
+      "training_repositories": 365
+    }
+  ],
+  "generated_at": "2026-12-02T00:36:22+00:00",
+  "inputs": {
+    "history_file": "history-full.json",
+    "history_records": 507,
+    "product_file": "file-predictor.json",
+    "table_sha256": "80b93e885be6c4252e47ec38f3cda07e2fe9a2820e88f765886f3e6a91441b19"
+  },
+  "limits": [
+    "The cut is the earlier PR creation time, a retrospective proxy for dispatch, not the task-ready timestamp.",
+    "History is read from the current default branch. Force pushes, deleted branches, rewritten commits, or a changed default branch can alter or remove pre-cut history.",
+    "The first-parent anchor excludes branches merged after the cut, which is the intended correction. It cannot recover history that is no longer reachable from the current clone.",
+    "A blobless, single-branch clone at run time is not an archived snapshot of the repository at the cut.",
+    "The local 25-pair pilot is a pipeline smoke, not evidence that history improves ranking.",
+    "The paired interval resamples repositories and assumes the complete-case rows represent the comparison population."
+  ],
+  "models": {
+    "v02_no_history": {
+      "average_precision": 0.3935442871640855,
+      "average_precision_interval": {
+        "high": 0.4849714138777582,
+        "low": 0.3183129892759977,
+        "n_clusters": 457,
+        "n_skipped": 0,
+        "n_valid": 1000,
+        "point": 0.3935442871640855
+      },
+      "operating_points": {
+        "top_10_percent": {
+          "pairs": 50,
+          "precision": 0.46,
+          "recall": 0.20353982300884957,
+          "score_threshold": 0.6618321050228755,
+          "tie_adjusted": true
+        },
+        "top_20_percent": {
+          "pairs": 100,
+          "precision": 0.43,
+          "recall": 0.3805309734513274,
+          "score_threshold": 0.5707782053517809,
+          "tie_adjusted": true
+        }
+      },
+      "roc_auc": 0.6484375000000001
+    },
+    "v02_plus_history": {
+      "average_precision": 0.3762336962847658,
+      "average_precision_interval": {
+        "high": 0.46839464160443295,
+        "low": 0.3019563460266752,
+        "n_clusters": 457,
+        "n_skipped": 0,
+        "n_valid": 1000,
+        "point": 0.3762336962847658
+      },
+      "operating_points": {
+        "top_10_percent": {
+          "pairs": 50,
+          "precision": 0.52,
+          "recall": 0.23008849557522124,
+          "score_threshold": 0.6418263881331426,
+          "tie_adjusted": true
+        },
+        "top_20_percent": {
+          "pairs": 100,
+          "precision": 0.41,
+          "recall": 0.36283185840707965,
+          "score_threshold": 0.5608176890600192,
+          "tie_adjusted": true
+        }
+      },
+      "roc_auc": 0.6216353244837758
+    }
+  },
+  "paired_ap_change": {
+    "direction": "plus_history minus no_history",
+    "high": 0.005405574526273773,
+    "low": -0.04501143988083754,
+    "n_clusters": 457,
+    "n_skipped": 0,
+    "n_valid": 1000,
+    "point": -0.017310590879319743,
+    "share_plus_better": 0.063
+  },
+  "protocol": {
+    "bootstrap": {
+      "paired": true,
+      "resamples": 1000,
+      "seed": 20261129,
+      "unit": "repository"
+    },
+    "collector_schema": "history-first-parent-anchor-v1",
+    "complete_case": "unique pair ID, current collector schema, matching pair fingerprint and product row, valid cut, successful clone, first-parent anchor, and all fixed history features",
+    "cut_basis": "earliest_pr_created_retrospective_proxy",
+    "folds": {
+      "count": 5,
+      "same_rows_and_folds_for_both_models": true,
+      "scheme": "canonical repository-grouped 5-fold",
+      "seed": 0
+    },
+    "forbidden_inputs": [
+      "labels as features",
+      "raw path lists",
+      "changed paths",
+      "task titles or bodies as history features",
+      "repository names as features"
+    ],
+    "history_features": [
+      {
+        "name": "hist_log_commits_total",
+        "source": "commits_total_before",
+        "transform": "log1p"
+      },
+      {
+        "name": "hist_log_commits_90d",
+        "source": "commits_90d",
+        "transform": "log1p"
+      },
+      {
+        "name": "hist_log_authors_90d",
+        "source": "authors_90d",
+        "transform": "log1p"
+      },
+      {
+        "name": "hist_author_entropy_90d",
+        "source": "author_entropy_90d",
+        "transform": "identity"
+      },
+      {
+        "name": "hist_log_paths_90d",
+        "source": "paths_90d",
+        "transform": "log1p"
+      },
+      {
+        "name": "hist_top_path_share_90d",
+        "source": "top_path_share_90d",
+        "transform": "identity"
+      },
+      {
+        "name": "hist_log_merge_commits_90d",
+        "source": "merge_commits_90d",
+        "transform": "log1p"
+      },
+      {
+        "name": "hist_log_repo_age_days",
+        "source": "repo_age_days",
+        "transform": "log1p"
+      }
+    ],
+    "models": {
+      "v02_no_history": "v0.2-style title, language, tree size and agent-pair features with the class-balanced logistic plus 800-tree ExtraTrees ensemble",
+      "v02_plus_history": "the same features and estimators with the eight fixed history features appended"
+    },
+    "operating_points": [
+      0.1,
+      0.2
+    ]
+  },
+  "protocol_version": "history-experiment-1",
+  "script_sha256": "ffc580f411955e526b3995198ffe3ffb3e23b3c31e8685b00a5ee39839180a40",
+  "sealed_split": {
+    "development_pairs": 526,
+    "development_product_pairs": 507,
+    "manifest": "sealed-split.json",
+    "manifest_sha256": "d1461ad2ddce4fddc3173dd3ded10b3ff9de9465c6ff5043e787ba33a5fd6a47",
+    "sealed_test_pairs": 147,
+    "sealed_test_product_pairs_excluded": 145
+  }
+}
